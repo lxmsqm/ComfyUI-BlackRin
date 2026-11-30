@@ -181,6 +181,26 @@ def auto_install(comfy=None):
     import logging
 
     tag = "[BlackRin VAE patch]"
+    # 每次启动记一行状态，方便事后核对"这跑是什么配置"
+    try:
+        import time as _t
+        try:
+            import torch as _torch
+
+            _cudnn = bool(_torch.backends.cudnn.enabled)
+        except Exception:
+            _cudnn = "?"
+        _line = "%s cudnn_enabled(MIOpen)=%s COMFYUI_ENABLE_MIOPEN=%r BLACKRIN_VAE_PATCH=%r\n" % (
+            _t.strftime("%Y-%m-%d %H:%M:%S"), _cudnn,
+            os.environ.get("COMFYUI_ENABLE_MIOPEN"), os.environ.get("BLACKRIN_VAE_PATCH"))
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_patch_state.log"), "a", encoding="utf-8") as _f:
+            _f.write(_line)
+    except Exception:
+        pass
+    _sw = (os.environ.get("BLACKRIN_VAE_PATCH", "1") or "1").strip().strip('"').strip("'").lower()
+    if _sw in ("0", "false", "off", "no"):
+        logging.info("%s 已被 BLACKRIN_VAE_PATCH=%s 关闭，本次不检查也不打补丁", tag, _sw)
+        return "disabled"
     root = resolve_comfy_dir(comfy)
     if root is None:
         logging.warning("%s 找不到 ComfyUI 目录，跳过自动打补丁", tag)

@@ -57,6 +57,40 @@
 
 ---
 
+## ROCm 全局补丁（自动生效）
+
+本包内置两个**全局补丁**，在 `__init__.py` 里随节点加载自动挂载，不注册节点、不加界面。
+针对的是 **AMD RDNA3/RDNA4（如 RX 9070 XT / gfx1201）**：ComfyUI 会在这些卡上把
+`torch.backends.cudnn.enabled` 设为 False，torch 的 conv3d 退化到 `slow_conv_dilated3d`，个别形状会慢到离谱。
+
+| 补丁 | 文件 | 干什么 | 收益（RX 9070 XT 实测） | 开关 |
+|---|---|---|---|---|
+| **A** 退化卷积 | `conv3d_linear.py` | `stride == kernel_size` 的退化 Conv3d（Qwen3-VL 视觉塔 `patch_embed`）→ `F.linear`，**位级一致** | 单次 **28 695 ms → 0.401 ms** | `BLACKRIN_CONV3D_LINEAR=0` |
+| **B** VAE 卷积融合 | `vae_conv_patch.py` | 等价上游未合并 PR [Comfy-Org/ComfyUI#17906](https://github.com/Comfy-Org/ComfyUI/pull/17906)：ROCm 走 NDHWC + kitchen 融合 norm/pad、启用 kitchen `fp16_conv3d`、`causal_zero` 单帧 conv3d→conv2d | 图 VAE encode **4.7×**；视频编码节点 **1.53×** | `BLACKRIN_VAE_PATCH=0`（关自愈） |
+
+两者叠加，MiniMax H3 图片一体化节点（8 MP 出图 / 参考短边 736）：**73 s → 21.7 s**。
+
+### 补丁 B 的工作方式（自愈）
+
+`vae_conv_patch.py` **直接修改 ComfyUI 核心文件的少数几行**（`comfy/ops.py`、`comfy/ldm/minimax/vae.py`），
+并在每次启动时检查：
+
+- 已经打好 → 什么都不做
+- 没打（例如 ComfyUI 升级把文件覆盖了）→ **自动打上**，控制台提示 `请重启 ComfyUI 一次才生效`
+- 上游代码结构变了（hunk 对不上）→ **整份不写**，只报 warning，绝不写半成品
+
+命令行同款：
+
+```bash
+python vae_conv_patch.py check  --comfy <ComfyUI 目录>
+python vae_conv_patch.py apply  --comfy <ComfyUI 目录>
+python vae_conv_patch.py revert --comfy <ComfyUI 目录>   # 还原官方原版
+```
+
+> 注意：补丁改的是核心文件，**Windows 与 Ubuntu 两套 ComfyUI 要各自 apply 一次**；
+> 每次启动会往 `_patch_state.log` 记一行（`cudnn_enabled(MIOpen)` / 开关状态），方便核对当时是什么配置。
+> 上游 PR 合并后，模块会识别"已是新实现"并自动跳过。
+
 ## 节点详解
 
 ### 1. ✨ BlackRin 自动缩放

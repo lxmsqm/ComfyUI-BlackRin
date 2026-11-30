@@ -10,6 +10,11 @@ except Exception as _e:
 from . import conv3d_linear  # noqa: E402
 conv3d_linear.apply()
 
+# ROCm：MiniMax / Wan VAE 卷积融合（等价上游未合并 PR #17906）+ causal_zero 单帧 conv2d 捷径。
+# 排在 conv3d_linear 之后：两者命中条件不重叠，未命中的调用会原样往下传。
+from . import vae_conv_rocm  # noqa: E402
+vae_conv_rocm.apply()
+
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 from .minimax.integration import (
     BlackRin_MiniMaxH3Integration,

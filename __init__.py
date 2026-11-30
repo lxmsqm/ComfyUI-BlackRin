@@ -10,6 +10,11 @@ except Exception as _e:
 from . import conv3d_linear  # noqa: E402
 conv3d_linear.apply()
 
+# 2026-11-30：A + B 融合补丁（外部注入到 comfy 核心文件，等价上游未合并 PR #17906）。
+# 自带自愈：文件没打就启动时自动打上，并提示重启一次生效；已打则什么都不做。
+from . import vae_conv_patch  # noqa: E402
+vae_conv_patch.auto_install()
+
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 from .minimax.integration import (
     BlackRin_MiniMaxH3Integration,

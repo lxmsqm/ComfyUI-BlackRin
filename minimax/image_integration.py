@@ -49,8 +49,14 @@ from .integration import (
 
 CANVAS_MULTIPLE = 32
 # 官方写死的两个参考图尺寸策略（与 comfy_extras/nodes_minimax_h3.py 一致）
-IMAGE_REF_SHORT_EDGE = 1024          # 视觉塔（Qwen）短边
+IMAGE_REF_SHORT_EDGE = 1024          # 视觉塔（Qwen）短边（面板是数字档时以面板为准）
 IMAGE_REF_VAE_MAX_SHORT_EDGE = 2048  # VAE 参考 latent 短边上限
+# 2026-11-30：VAE 参考尺寸是否跟随面板"参考图短边"。True = 一个设置同时改视觉塔和 VAE（便于测速/测质量）；
+# False = 恢复旧行为（VAE 固定按 IMAGE_REF_SHORT_EDGE ~ IMAGE_REF_VAE_MAX_SHORT_EDGE）
+VAE_FOLLOW_REF_EDGE = True
+VAE_REF_EDGE_MIN = 448               # 跟随模式下的下限（再小参考 latent 就糊了）
+# 中间档：>0 时 VAE 参考短边固定用这个值（面板仍只影响视觉塔）。0 = 不覆盖
+VAE_REF_EDGE_OVERRIDE = 0
 
 DEFAULT_IMAGE_VAE = "minimax_h3_image_vae_fp16.safetensors"
 IMAGE_UNET_HINTS = ("minimax_h3_image", "minimax-h3_image", "h3_image")
@@ -315,7 +321,26 @@ class BlackRin_H3ImageIntegration(io.ComfyNode):
                 images.append(image)
 
         # match 档要按画布像素面积缩放，所以先算画布（只用尺寸计算，不 encode）
-        _vae_size = lambda w, h: _size_short_edge(w, h, IMAGE_REF_SHORT_EDGE, IMAGE_REF_VAE_MAX_SHORT_EDGE)
+        # 2026-11-30：VAE 参考短边是否跟随面板（一个数字同时决定视觉塔 token 与 VAE latent 尺寸）
+        if VAE_REF_EDGE_OVERRIDE > 0:
+            _edge = max(VAE_REF_EDGE_MIN, min(IMAGE_REF_VAE_MAX_SHORT_EDGE, int(VAE_REF_EDGE_OVERRIDE)))
+            _vae_low = _vae_high = _edge
+            logging.info("[BlackRin] VAE 参考短边固定覆盖：%d（视觉塔仍按面板）", _edge)
+        elif VAE_FOLLOW_REF_EDGE:
+            try:
+                _edge = int(float(ref_short_edge))
+            except Exception:
+                _edge = 0
+            if _edge > 0:
+                _edge = max(VAE_REF_EDGE_MIN, min(IMAGE_REF_VAE_MAX_SHORT_EDGE, _edge))
+                _vae_low = _vae_high = _edge
+                logging.info("[BlackRin] VAE 参考短边跟随面板：%d（视觉塔同档）", _edge)
+            else:
+                _vae_low, _vae_high = IMAGE_REF_SHORT_EDGE, IMAGE_REF_VAE_MAX_SHORT_EDGE
+        else:
+            _vae_low, _vae_high = IMAGE_REF_SHORT_EDGE, IMAGE_REF_VAE_MAX_SHORT_EDGE
+
+        _vae_size = lambda w, h: _size_short_edge(w, h, _vae_low, _vae_high)
         if images:
             _src_w, _src_h = _vae_size(images[0].shape[2], images[0].shape[1])
         else:
@@ -337,7 +362,7 @@ class BlackRin_H3ImageIntegration(io.ComfyNode):
             resized = _resize_to(
                 image,
                 _size_short_edge(
-                    image.shape[2], image.shape[1], IMAGE_REF_SHORT_EDGE, IMAGE_REF_VAE_MAX_SHORT_EDGE
+                    image.shape[2], image.shape[1], _vae_low, _vae_high
                 ),
             )
             vae_images.append(resized)

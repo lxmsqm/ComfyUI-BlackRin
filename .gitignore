@@ -17,3 +17,6 @@ served_check.js
 
 # 多 LoRA 加载器的本地数据（预设/触发词/Civitai 配置，不入库）
 multilora/user_data/
+
+# 补丁运行期状态日志（每次启动追加，不入库）
+_patch_state.log

@@ -26,10 +26,44 @@ const CSS_ID = "brgc-style";
  * nodes 2.0（Vue 渲染）下 addDOMWidget 默认不给 computeSize，
  * 节点会停在 178×26 这种默认尺寸，面板内容整块被裁掉。
  */
+/**
+ * 量「内容本身的占位高度」，而不是容器自身高度。
+ * 坑：nodes 2.0 下 DOM widget 的容器会被撑成节点大小，`container.scrollHeight` 就等于
+ * "上次设的节点高"，于是每次 fit 都会变成 targetH = 当前高 + (标题+10+8)，点一次长 48px。
+ * 这里改成只看子元素的实际包围盒，与容器高度解耦。
+ */
+function intrinsicHeight(container) {
+    try {
+        const cs = getComputedStyle(container);
+        const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        const kids = Array.prototype.filter.call(
+            container.children,
+            (k) => {
+                const r = k.getBoundingClientRect();
+                return r.height > 0 && getComputedStyle(k).position !== "absolute";
+            }
+        );
+        if (!kids.length) return Math.max(0, container.scrollHeight);
+        let top = Infinity;
+        let bottom = -Infinity;
+        for (const k of kids) {
+            const r = k.getBoundingClientRect();
+            top = Math.min(top, r.top);
+            bottom = Math.max(bottom, r.bottom);
+        }
+        if (!isFinite(top) || !isFinite(bottom) || bottom <= top) return Math.max(0, container.scrollHeight);
+        return Math.ceil(bottom - top + pad);
+    } catch (e) {
+        return Math.max(0, container.scrollHeight);
+    }
+}
+
 function attachAutoHeight(node, widget, container, minWidth = 320) {
     const fit = () => {
+        if (node.__brgcFitting) return;          // 防重入：setSize 可能触发 resize → 再 fit
+        node.__brgcFitting = true;
         try {
-            const contentH = Math.max(36, container.scrollHeight + 8);
+            const contentH = Math.max(36, intrinsicHeight(container) + 8);
             if (!widget.computeSize || widget.__brgcFit !== contentH) {
                 widget.computeSize = () => [0, contentH];
                 widget.__brgcFit = contentH;
@@ -37,12 +71,19 @@ function attachAutoHeight(node, widget, container, minWidth = 320) {
             const width = Math.max(minWidth, node.size?.[0] || 0);
             const titleH = LiteGraph.NODE_TITLE_HEIGHT || 30;
             const targetH = contentH + titleH + 10;
-            if (Math.abs((node.size?.[1] || 0) - targetH) > 3) {
+            // 只增不放的兜底：正常情况内容高度是稳定的，若因为测量异常突然翻倍，
+            // 宁可不动，也不要让节点越点越长。
+            const prevH = node.size?.[1] || 0;
+            if (prevH > 0 && targetH > prevH * 2 + 200) {
+                console.warn("[BlackRin 分组控制] 高度测量异常，跳过本次自适应", prevH, targetH);
+            } else if (Math.abs(prevH - targetH) > 3) {
                 node.setSize([width, targetH]);
             }
             node.setDirtyCanvas?.(true, true);
         } catch (error) {
             console.warn("[BlackRin 分组控制] 尺寸自适应失败", error);
+        } finally {
+            node.__brgcFitting = false;
         }
     };
     node.__brgcFit = fit;

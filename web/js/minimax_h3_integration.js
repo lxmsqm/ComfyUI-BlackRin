@@ -1703,7 +1703,19 @@ function nodeColorToCss(value) {
             group.modeBefore = group.modeBefore || {};
             if (group.optimizer_before !== undefined) group.modeBefore[state.mode] = group.optimizer_before ?? null;
         });
-        const hasText = brGroups.some(group => String((group && group.prompt) || "").trim());
+        let hasText = brGroups.some(group => String((group && group.prompt) || "").trim());
+        if (!hasText) {
+            // 兜底：组里全空、但隐藏 prompt 控件里有字（导入 JSON / 程序化写入 / 旧工作流恢复）
+            // 就把控件里的文本种回激活组，否则这里会写空串，刷新后提示词就没了。
+            const widgetText = String(widget(node, "prompt")?.value || "");
+            if (widgetText.trim() && brGroups.length >= 1) {
+                const idx = Math.min(Math.max(brActive, 0), brGroups.length - 1);
+                brGroups[idx].prompt = widgetText;
+                brGroups[idx].modePrompts = brGroups[idx].modePrompts || {};
+                brGroups[idx].modePrompts[state.mode] = widgetText;
+                hasText = true;
+            }
+        }
         const value = brGroups.length >= 1 && hasText ? JSON.stringify(brGroups) : "";
         if (segmentsWidget && segmentsWidget.value !== value) segmentsWidget.value = value;
         // 分组时长之和必须同步回隐藏的 duration_seconds：
@@ -4194,12 +4206,32 @@ function nodeColorToCss(value) {
                 renderPromptHighlights();
                 setPromptWidget(node, prompt.value);
                 // 分组存在时，最终以激活组的提示词为准（否则会被 promptByMode 覆盖）
+                /* BlackRinRemake restore-guard v1
+                   旧工作流里 segments_json / br_segments_json 常常是空的（单组没落盘），
+                   而提示词本身存在 prompt 控件和 gh_state_json 里。以前这里无条件
+                   loadGroupIntoEditor(组的空串)，会把刚恢复出来的提示词洗成空白，
+                   刷新页面就"提示词消失"。现在：组里没字 -> 用恢复出来的提示词种回去。 */
+                const seedGroupFromPrompt = () => {
+                    if (!(brGroups.length >= 1)) return false;
+                    const idx = Math.min(Math.max(brActive, 0), brGroups.length - 1);
+                    const text = String(prompt.value || "");
+                    if (!text.trim()) return false;
+                    brGroups[idx].prompt = text;
+                    brGroups[idx].modePrompts = brGroups[idx].modePrompts || {};
+                    brGroups[idx].modePrompts[state.mode] = text;
+                    saveGroups(); renderGroups();
+                    return true;
+                };
                 if (typeof brGroups !== "undefined" && brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
-                    loadGroupIntoEditor(brGroups[brActive].prompt || "");
+                    const activeGroupText = String(brGroups[brActive].prompt || "");
+                    if (activeGroupText.trim()) loadGroupIntoEditor(activeGroupText);
+                    else seedGroupFromPrompt();
                 }
                 // 提示词组模式：编辑框内容归当前组，单组时反向同步
                 if (brGroups.length >= 2) {
-                    loadGroupIntoEditor(brGroups[brActive]?.prompt || "");
+                    const activeGroupText2 = String(brGroups[brActive]?.prompt || "");
+                    if (activeGroupText2.trim()) loadGroupIntoEditor(activeGroupText2);
+                    else seedGroupFromPrompt();
                 } else if (brGroups.length === 1) {
                     brGroups[0].prompt = prompt.value;
                     saveGroups();
@@ -4287,6 +4319,7 @@ function nodeColorToCss(value) {
     const oldSerialize = node.onSerialize;
     node.onSerialize = function(...args) {
         sanitizeHiddenInputs(this);
+        if (!restoringState) { try { saveGroups(); } catch {} }
         persistState();
         const result = oldSerialize?.apply(this, args);
         const serializedNode = args[0];

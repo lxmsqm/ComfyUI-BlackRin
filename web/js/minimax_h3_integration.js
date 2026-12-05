@@ -857,45 +857,6 @@ function createPanel(node) {
     const optimizePrompt = make("button", {}, "✦"); optimizePrompt.className = "ghh3-prompt-tool ghh3-optimize-tool";
     const optimizerGear = make("button", {}, "⚙"); optimizerGear.className = "ghh3-prompt-tool";
     promptTools.append(elapsedPrompt, optimizerModelName, resetPrompt, optimizePrompt, optimizerGear); promptWrap.append(promptTools, promptHighlight, prompt);
-    /* BlackRinRemake mode-prompt-hint v1
-       首尾帧 / 参考 两个模式的提示词以前会互相"回落"（目标模式没快照就抄另一模式的文本），
-       抄完还被写死成快照，于是一份首尾帧文案永久污染参考模式。现在：不回落、不伪造，
-       改成显式的复制按钮——当前模式没字时点一下才复制。 */
-    const modeCopyHint = make("button", {}, "");
-    modeCopyHint.className = "ghh3-prompt-tool";
-    modeCopyHint.style.display = "none";
-    modeCopyHint.onclick = () => {
-        const other = state.mode === "all_reference" ? "text_keyframes" : "all_reference";
-        const fromOther = cleanPrompt(promptByMode[other]);
-        if (!fromOther.trim()) return;
-        prompt.value = fromOther;
-        renderPromptHighlights();
-        promptByMode[state.mode] = fromOther;
-        setPromptWidget(node, fromOther);
-        if (brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
-            const group = brGroups[brActive];
-            group.prompt = fromOther;
-            group.modePrompts = { ...(group.modePrompts || {}), [state.mode]: fromOther };
-            saveGroups();
-            renderGroups();
-        }
-        persistState();
-        refreshModePromptHint();
-    };
-    promptTools.append(modeCopyHint);
-    function refreshModePromptHint() {
-        try {
-            const other = state.mode === "all_reference" ? "text_keyframes" : "all_reference";
-            const otherHasText = cleanPrompt(promptByMode[other]).trim().length > 0;
-            const currentEmpty = cleanPrompt(prompt.value).trim().length === 0;
-            const show = otherHasText && currentEmpty;
-            modeCopyHint.style.display = show ? "" : "none";
-            modeCopyHint.textContent = show
-                ? (state.mode === "all_reference" ? "← 复制首尾帧提示词" : "← 复制参考模式提示词")
-                : "";
-            modeCopyHint.title = show ? "当前模式还没有提示词；点一下从另一个模式复制一份" : "";
-        } catch {}
-    }
     const syncPromptHighlightGeometry = () => {
         promptHighlightContent.style.width = `${prompt.clientWidth}px`;
     };
@@ -1918,11 +1879,9 @@ function nodeColorToCss(value) {
 
     // 主提示词编辑框直接编辑当前选中组（复用原优化器/标签/媒体标记流程）。
     // 面板自身的 input 处理器先同步隐藏 prompt 控件，这里读控件值即为最新文本。
-    prompt.addEventListener("input", () => {
-        if (brActive < 0 || brActive >= brGroups.length) return;
-        brGroups[brActive].prompt = prompt.textContent ?? "";
-        saveGroups();
-    });
+    // 旧实现在这里读 prompt.textContent 写进 group.prompt：这个监听比
+    // commitPromptEditorInput 先跑，读到的是**上一拍**的文本（慢半拍），
+    // 删字删空时会把旧文本又写回去。统一由 commitPromptEditorInput 同步分组。
     root.insertBefore(timelineWrap, modes);
     renderGroups();
     const commitPromptEditorInput = () => {
@@ -1938,7 +1897,16 @@ function nodeColorToCss(value) {
             pendingPromptSnapshot = null;
         }
         promptByMode[state.mode] = prompt.value; setPromptWidget(node, prompt.value); persistState();
-        refreshModePromptHint();
+        if (brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
+            const group = brGroups[brActive];
+            const live = cleanPrompt(prompt.value);
+            const snapshot = (group.modePrompts || {})[state.mode];
+            if ((group.prompt || "") !== live || snapshot !== live) {
+                group.prompt = live;
+                group.modePrompts = { ...(group.modePrompts || {}), [state.mode]: live };
+                saveGroups();
+            }
+        }
     };
     prompt.addEventListener("compositionstart", () => { pendingPromptSnapshot ||= promptSnapshot(); promptComposing = true; });
     prompt.addEventListener("compositionend", () => { promptComposing = false; commitPromptEditorInput(); });
@@ -4135,7 +4103,11 @@ function nodeColorToCss(value) {
         const leavingGroup = brGroups[brActive];
         if (leavingGroup) {
             leavingGroup.modePrompts = leavingGroup.modePrompts || {};
-            if (typeof leavingGroup.prompt === "string") leavingGroup.modePrompts[state.mode] = leavingGroup.prompt;
+            // 以编辑器实时文本为准：原来写的是 group.prompt，用户在框里把提示词删空后
+            // group.prompt 还留着旧文本，切回来就"复活"了。
+            const liveLeavingText = cleanPrompt(prompt.value);
+            leavingGroup.prompt = liveLeavingText;
+            leavingGroup.modePrompts[state.mode] = liveLeavingText;
             leavingGroup.modeBefore = leavingGroup.modeBefore || {};
             leavingGroup.modeBefore[state.mode] = leavingGroup.optimizer_before ?? null;
         }
@@ -4175,7 +4147,6 @@ function nodeColorToCss(value) {
         // 立刻落盘：modePrompts / modeBefore 只写内存的话 segments_json 里没有，
         // 刷新后两套文本就退化成同一份了。
         saveGroups();
-        refreshModePromptHint();
     }
     modeText.onclick = () => switchMode("text_keyframes");
     modeRef.onclick = () => switchMode("all_reference");
@@ -4340,8 +4311,7 @@ function nodeColorToCss(value) {
                 );
                 setWidget(node, "main_mode", state.mode);
                 promptByMode[state.mode] = prompt.value;
-                refreshModePromptHint();
-                media.clear();
+                        media.clear();
                 // 槽位类型校验：历史错位可能把图片名写进音频槽（反之亦然），恢复时丢弃
                 const slotKinds = {};
                 for (const s of imageSlots) slotKinds[s] = "image";

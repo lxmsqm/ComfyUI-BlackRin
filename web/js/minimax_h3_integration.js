@@ -857,6 +857,45 @@ function createPanel(node) {
     const optimizePrompt = make("button", {}, "✦"); optimizePrompt.className = "ghh3-prompt-tool ghh3-optimize-tool";
     const optimizerGear = make("button", {}, "⚙"); optimizerGear.className = "ghh3-prompt-tool";
     promptTools.append(elapsedPrompt, optimizerModelName, resetPrompt, optimizePrompt, optimizerGear); promptWrap.append(promptTools, promptHighlight, prompt);
+    /* BlackRinRemake mode-prompt-hint v1
+       首尾帧 / 参考 两个模式的提示词以前会互相"回落"（目标模式没快照就抄另一模式的文本），
+       抄完还被写死成快照，于是一份首尾帧文案永久污染参考模式。现在：不回落、不伪造，
+       改成显式的复制按钮——当前模式没字时点一下才复制。 */
+    const modeCopyHint = make("button", {}, "");
+    modeCopyHint.className = "ghh3-prompt-tool";
+    modeCopyHint.style.display = "none";
+    modeCopyHint.onclick = () => {
+        const other = state.mode === "all_reference" ? "text_keyframes" : "all_reference";
+        const fromOther = cleanPrompt(promptByMode[other]);
+        if (!fromOther.trim()) return;
+        prompt.value = fromOther;
+        renderPromptHighlights();
+        promptByMode[state.mode] = fromOther;
+        setPromptWidget(node, fromOther);
+        if (brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
+            const group = brGroups[brActive];
+            group.prompt = fromOther;
+            group.modePrompts = { ...(group.modePrompts || {}), [state.mode]: fromOther };
+            saveGroups();
+            renderGroups();
+        }
+        persistState();
+        refreshModePromptHint();
+    };
+    promptTools.append(modeCopyHint);
+    function refreshModePromptHint() {
+        try {
+            const other = state.mode === "all_reference" ? "text_keyframes" : "all_reference";
+            const otherHasText = cleanPrompt(promptByMode[other]).trim().length > 0;
+            const currentEmpty = cleanPrompt(prompt.value).trim().length === 0;
+            const show = otherHasText && currentEmpty;
+            modeCopyHint.style.display = show ? "" : "none";
+            modeCopyHint.textContent = show
+                ? (state.mode === "all_reference" ? "← 复制首尾帧提示词" : "← 复制参考模式提示词")
+                : "";
+            modeCopyHint.title = show ? "当前模式还没有提示词；点一下从另一个模式复制一份" : "";
+        } catch {}
+    }
     const syncPromptHighlightGeometry = () => {
         promptHighlightContent.style.width = `${prompt.clientWidth}px`;
     };
@@ -1899,6 +1938,7 @@ function nodeColorToCss(value) {
             pendingPromptSnapshot = null;
         }
         promptByMode[state.mode] = prompt.value; setPromptWidget(node, prompt.value); persistState();
+        refreshModePromptHint();
     };
     prompt.addEventListener("compositionstart", () => { pendingPromptSnapshot ||= promptSnapshot(); promptComposing = true; });
     prompt.addEventListener("compositionend", () => { promptComposing = false; commitPromptEditorInput(); });
@@ -4109,9 +4149,11 @@ function nodeColorToCss(value) {
         if (brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
             const g = brGroups[brActive];
             const modePrompts = g.modePrompts || {};
-            const nextText = typeof modePrompts[nextMode] === "string" ? modePrompts[nextMode] : (g.prompt || "");
+            const hasSnapshot = typeof modePrompts[nextMode] === "string";
+            // 关键：没有该模式的快照就保持空，绝不拿另一模式的组文本顶替并写死成快照
+            const nextText = hasSnapshot ? modePrompts[nextMode] : "";
             g.prompt = nextText;
-            g.modePrompts = { ...modePrompts, [nextMode]: nextText };
+            if (hasSnapshot) g.modePrompts = { ...modePrompts, [nextMode]: nextText };
             const modeBefore = g.modeBefore || {};
             g.optimizer_before = modeBefore[nextMode] ?? null;
             optimizerBefore = g.optimizer_before ?? optimizerBeforeByMode[nextMode] ?? null;
@@ -4133,6 +4175,7 @@ function nodeColorToCss(value) {
         // 立刻落盘：modePrompts / modeBefore 只写内存的话 segments_json 里没有，
         // 刷新后两套文本就退化成同一份了。
         saveGroups();
+        refreshModePromptHint();
     }
     modeText.onclick = () => switchMode("text_keyframes");
     modeRef.onclick = () => switchMode("all_reference");
@@ -4222,6 +4265,42 @@ function nodeColorToCss(value) {
                     saveGroups(); renderGroups();
                     return true;
                 };
+                /* BlackRinRemake mode-prompt-heal v1
+                   旧版本切模式会把 A 模式文本抄给 B 模式并写死成快照（只差 normalizePromptTagFormat
+                   加的一对尖括号）。加载时把这种"归一化产物"删掉，让该模式回到真正的空。 */
+                try {
+                    // 把媒体标签整段抹掉再比：旧版 normalizePromptTagFormat 只是加/去尖括号，
+                    // 有的分支还会把 "Picture 1" 追加到结尾，所以连标签带尾巴一起忽略。
+                    const normTag = value => String(value || "")
+                        .replace(/<\s*(?:Picture|Image|Video|Audio)\s*#?\s*\d+\s*>/gi, " ")
+                        .replace(/(?<![\w<])(?:Picture|Image|Video|Audio)\s*#?\s*\d+\b(?!\s*>)/gi, " ")
+                        .replace(/\s+/g, " ")
+                        .trim();
+                    let healed = 0;
+                    for (const group of brGroups) {
+                        const snapshots = group && group.modePrompts;
+                        if (!snapshots || typeof snapshots !== "object") continue;
+                        const modes = Object.keys(snapshots);
+                        if (modes.length < 2) continue;
+                        for (const mode of modes) {
+                            const other = mode === "all_reference" ? "text_keyframes" : "all_reference";
+                            if (mode === state.mode) continue;   // 当前模式的快照是真件，别动
+                            const a = snapshots[mode];
+                            const b = snapshots[other];
+                            if (typeof a !== "string" || typeof b !== "string") continue;
+                            if (!a.trim() || !b.trim() || a === b) continue;
+                            if (normTag(a) === normTag(b)) {
+                                delete snapshots[mode];
+                                healed += 1;
+                            }
+                        }
+                    }
+                    if (healed) {
+                        notifySegments(`已丢弃 ${healed} 份跨模式误复制的提示词快照`);
+                        saveGroups();
+                        renderGroups();
+                    }
+                } catch {}
                 if (typeof brGroups !== "undefined" && brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
                     const activeGroupText = String(brGroups[brActive].prompt || "");
                     if (activeGroupText.trim()) loadGroupIntoEditor(activeGroupText);
@@ -4260,6 +4339,8 @@ function nodeColorToCss(value) {
                     optimizerBefore != null || !!(brGroups[brActive] && brGroups[brActive].optimizer_before),
                 );
                 setWidget(node, "main_mode", state.mode);
+                promptByMode[state.mode] = prompt.value;
+                refreshModePromptHint();
                 media.clear();
                 // 槽位类型校验：历史错位可能把图片名写进音频槽（反之亦然），恢复时丢弃
                 const slotKinds = {};

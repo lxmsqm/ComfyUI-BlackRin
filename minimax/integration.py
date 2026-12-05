@@ -154,10 +154,13 @@ def _restore_ui_state(gh_state_json, main_mode, prompt, media_values):
     if restored_mode in {"text_keyframes", "all_reference"}:
         main_mode = restored_mode
 
+    # 只认"真正有字"的快照：空字符串以前也算有效，会把节点里填好的提示词覆盖成空
+    # （前端显示的是分组快照、后端用的是 state.prompts，两者一对不上就跑出空提示词）。
     prompts = state.get("prompts")
-    if isinstance(prompts, dict) and isinstance(prompts.get(main_mode), str):
-        prompt = prompts[main_mode]
-    elif isinstance(state.get("prompt"), str):
+    prompt_from_mode = prompts.get(main_mode) if isinstance(prompts, dict) else None
+    if isinstance(prompt_from_mode, str) and prompt_from_mode.strip():
+        prompt = prompt_from_mode
+    elif isinstance(state.get("prompt"), str) and state["prompt"].strip():
         prompt = state["prompt"]
 
     # When the media list exists it is the source of truth, including removals.
@@ -466,7 +469,20 @@ def calculate_length(duration_seconds: float) -> int:
 def _load_image_file(value):
     if not value or value == "(none)":
         return None
-    image, _mask = nodes.LoadImage().load_image(value)
+    # 素材可能已经被删/改名（工作流里残留旧文件名）。以前这里直接抛
+    # FileNotFoundError，整个任务当场失败、还看不出是哪个槽——现在降级成警告+跳过。
+    try:
+        resolved = folder_paths.get_annotated_filepath(str(value))
+    except Exception:
+        resolved = None
+    if resolved and not os.path.exists(resolved):
+        logging.warning("MiniMax H3：图片素材不存在，已跳过该槽（%s）", value)
+        return None
+    try:
+        image, _mask = nodes.LoadImage().load_image(value)
+    except FileNotFoundError:
+        logging.warning("MiniMax H3：图片素材不存在，已跳过该槽（%s）", value)
+        return None
     return image
 
 
@@ -758,8 +774,15 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
         ref_audio_1, ref_audio_2, ref_audio_3 = (media_values[f"ref_audio_{i}"] for i in range(1, 4))
         trim_ranges = _serialized_trim_ranges(gh_state_json)
         video_fps = _serialized_media_numbers(gh_state_json, "refFps", 1.0, 60.0)
-        first = _load_image_file(first_frame)
-        last = _load_image_file(last_frame)
+        # 参考生视频模式（all_reference）根本不用首/末帧，历史残留的槽值不该拖垮任务
+        wants_keyframes = str(main_mode or "").strip().lower() != "all_reference"
+        if not wants_keyframes and (first_frame or last_frame):
+            logging.info(
+                "MiniMax H3：参考生视频模式忽略首/末帧槽（first=%s, last=%s）",
+                first_frame or "-", last_frame or "-",
+            )
+        first = _load_image_file(first_frame) if wants_keyframes else None
+        last = _load_image_file(last_frame) if wants_keyframes else None
         hybrid = _apply_audio_selection(
             _load_audio_file(hybrid_audio), trim_ranges.get("hybrid_audio")
         )
@@ -788,6 +811,9 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
             if not value or value == "(none)":
                 continue
             path = folder_paths.get_annotated_filepath(value)
+            if not os.path.exists(path):
+                logging.warning("MiniMax H3：参考视频不存在，已跳过该槽（%s）", value)
+                continue
             video_components[i] = VideoFromFile(path).get_components()
 
         def reference_video_frames(index, window, target_frames):

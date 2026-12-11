@@ -1693,6 +1693,17 @@ function nodeColorToCss(value) {
         }
     };
     const saveGroups = () => {
+        // 主编辑框就是"当前组"的编辑器，落盘前先把它对齐进激活组，
+        // 避免 state.prompts 与 segments_json 分叉（分叉正是"刷新后提示词变旧/消失"的根）。
+        if (!restoringState && brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
+            const liveText = cleanPrompt(prompt.value);
+            const activeGroup = brGroups[brActive];
+            if (typeof activeGroup.prompt === "string" && activeGroup.prompt !== liveText) {
+                activeGroup.prompt = liveText;
+                activeGroup.modePrompts = activeGroup.modePrompts || {};
+                activeGroup.modePrompts[state.mode] = liveText;
+            }
+        }
         // 全组提示词都为空时不落盘（写空串）：后端靠 segments_json 非空来判定多段，
         // 存一个空组只会让它抛「第 1 组提示词是空的」，而页面上字其实在 prompt 控件里。
         // 落盘前把「当前模式下的文本」同步进 modePrompts，保证 prompt 永远等于当前模式的值
@@ -4272,10 +4283,23 @@ function nodeColorToCss(value) {
                         renderGroups();
                     }
                 } catch {}
+                /* BlackRinRemake group-vs-state v1
+                   segments_json 里的分组文本可能比 state.prompts/控件旧一大截（优化器、导入 JSON、
+                   程序化写入这些路径只更新 state 不更新分组），恢复时若让"分组优先"，
+                   刷新后就会看到旧文本（表现为提示词消失/变成一小段）。
+                   规则：两边都有字但不一致 → 以 state（更新更全的那份）为准，并反写回分组。 */
+                const stateText = cleanPrompt(promptByMode[state.mode]);
                 if (typeof brGroups !== "undefined" && brGroups.length >= 1 && brActive >= 0 && brActive < brGroups.length) {
                     const activeGroupText = String(brGroups[brActive].prompt || "");
-                    if (activeGroupText.trim()) loadGroupIntoEditor(activeGroupText);
-                    else seedGroupFromPrompt();
+                    const stateWins = stateText.trim() && activeGroupText.trim() && stateText.trim() !== activeGroupText.trim()
+                        && stateText.length >= activeGroupText.length;
+                    if (stateWins) {
+                        seedGroupFromPrompt();
+                    } else if (activeGroupText.trim()) {
+                        loadGroupIntoEditor(activeGroupText);
+                    } else {
+                        seedGroupFromPrompt();
+                    }
                 }
                 // 提示词组模式：编辑框内容归当前组，单组时反向同步
                 if (brGroups.length >= 2) {

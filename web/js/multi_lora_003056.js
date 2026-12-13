@@ -15,7 +15,7 @@ function injectStyles() {
       box-sizing: border-box;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
-      color: #e0e0e0;
+      color: #3d3d3a;
       user-select: none;
     }
     .ml-list {
@@ -29,24 +29,24 @@ function injectStyles() {
       display: grid;
       grid-template-columns: 44px minmax(0, 1fr) auto auto;
       align-items: center;
-      background: #2a2a2a;
+      background: #f5efe5;
       border-radius: 6px;
       padding: 6px;
       gap: 6px;
-      border: 1px solid #333;
+      border: 1px solid var(--ml-line);
       transition: border-color 0.2s;
       min-width: 0;
       overflow: hidden;
     }
     .ml-item:hover {
-      border-color: #4a9eff;
+      border-color: var(--ml-accent);
     }
     .ml-thumb {
       width: 44px;
       height: 44px;
       border-radius: 4px;
       object-fit: cover;
-      background: #1e1e1e;
+      background: var(--ml-bg-0);
       flex-shrink: 0;
       cursor: pointer;
     }
@@ -54,12 +54,12 @@ function injectStyles() {
       width: 44px;
       height: 44px;
       border-radius: 4px;
-      background: #333;
+      background: var(--ml-line);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 18px;
-      color: #666;
+      color: var(--ml-text-mute);
       flex-shrink: 0;
     }
     .ml-info {
@@ -85,7 +85,7 @@ function injectStyles() {
     }
     .ml-weight-label {
       font-size: 10px;
-      color: #888;
+      color: var(--ml-text-mute);
       white-space: nowrap;
     }
     .ml-slider {
@@ -94,7 +94,7 @@ function injectStyles() {
       height: 4px;
       -webkit-appearance: none;
       appearance: none;
-      background: #444;
+      background: var(--ml-line);
       border-radius: 2px;
       outline: none;
     }
@@ -104,20 +104,20 @@ function injectStyles() {
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #4a9eff;
+      background: var(--ml-accent);
       cursor: pointer;
     }
     .ml-slider::-moz-range-thumb {
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #4a9eff;
+      background: var(--ml-accent);
       cursor: pointer;
       border: none;
     }
     .ml-weight-val {
       font-size: 10px;
-      color: #4a9eff;
+      color: var(--ml-accent);
       font-weight: bold;
       min-width: 40px;
       text-align: right;
@@ -130,8 +130,7 @@ function injectStyles() {
       border-radius: 4px;
       background: transparent;
       border: none;
-      color: #888;
-      font-size: 14px;
+      color: var(--ml-text-mute);
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -139,17 +138,17 @@ function injectStyles() {
       flex-shrink: 0;
     }
     .ml-delete:hover {
-      background: #444;
-      color: #ff4444;
+      background: var(--ml-line);
+      color: #c64545;
     }
     .ml-empty {
       padding: 12px;
       text-align: center;
-      color: #666;
+      color: var(--ml-text-mute);
       font-size: 11px;
-      background: #252525;
+      background: var(--ml-bg-1);
       border-radius: 6px;
-      border: 1px dashed #444;
+      border: 1px dashed var(--ml-line);
     }
     /* 节点内三按钮行 */
     .ml-node-btn-row {
@@ -165,10 +164,10 @@ function injectStyles() {
       min-width: 0;
       height: 30px;
       padding: 0 6px;
-      background: #26262b;
-      border: 1px solid #3a3a42;
+      background: #f5efe5;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 8px;
-      color: #b9bec7;
+      color: var(--ml-text-dim);
       font-family: inherit;
       font-size: 11px;
       font-weight: 600;
@@ -186,17 +185,17 @@ function injectStyles() {
       transition: all 0.15s;
       font-family: inherit;
     }
-    .ml-node-btn:hover { background: #303038; border-color: #4a4a56; color: #e3e6eb; }
+    .ml-node-btn:hover { background: var(--ml-bg-3); border-color: var(--ml-line-strong); color: var(--ml-text); }
     .ml-node-btn:active { transform: translateY(1px); }
-    .ml-node-btn:focus-visible { box-shadow: 0 0 0 2px rgba(74,158,255,.5); }
-    .ml-node-btn-primary { color: #6fb4ff; border-color: #35597d; background: #1e2630; }
-    .ml-node-btn-primary:hover { border-color: #4a9eff; color: #9ccdff; background: #22303f; box-shadow: 0 0 0 1px rgba(74,158,255,.15); }
+    .ml-node-btn:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ml-accent) 50%, transparent); }
+    .ml-node-btn-primary { color: var(--ml-accent-hi); border-color: #e0c8bb; background: #f6ede6; }
+    .ml-node-btn-primary:hover { border-color: var(--ml-accent); color: var(--ml-accent-hi); background: #f3e5dc; box-shadow: 0 0 0 1px rgba(204,120,92,.15); }
     /* 预设浮层 */
     .ml-preset-pop {
       position: fixed;
       z-index: 100000;
-      background: #232323;
-      border: 1px solid #444;
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-line);
       border-radius: 8px;
       box-shadow: 0 8px 24px rgba(0,0,0,.6);
       max-height: 240px;
@@ -212,17 +211,17 @@ function injectStyles() {
       border-radius: 5px;
       cursor: pointer;
       font-size: 12px;
-      color: #ddd;
+      color: var(--ml-line);
     }
-    .ml-preset-row:hover { background: #333; }
+    .ml-preset-row:hover { background: var(--ml-line); }
     .ml-preset-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ml-preset-row .cnt { color: #666; font-size: 11px; }
+    .ml-preset-row .cnt { color: var(--ml-text-mute); font-size: 11px; }
     .ml-preset-row .del {
-      color: #888; border: none; background: transparent; cursor: pointer;
+      color: var(--ml-text-mute); border: none; background: transparent; cursor: pointer;
       font-size: 14px; padding: 0 4px; line-height: 1;
     }
-    .ml-preset-row .del:hover { color: #ff6b6b; }
-    .ml-preset-empty { padding: 12px; text-align: center; color: #666; font-size: 12px; }
+    .ml-preset-row .del:hover { color: #c64545; }
+    .ml-preset-empty { padding: 12px; text-align: center; color: var(--ml-text-mute); font-size: 12px; }
     /* 「打开面板」按钮不再单独立样式：统一走 .ml-node-btn（旧的 width:100% + margin-top 会把按钮顶歪） */
     /* 面板样式 */
     .ml-panel-overlay {
@@ -231,6 +230,7 @@ function injectStyles() {
       left: 0;
       width: 100%;
       height: 100%;
+      /* 2026-12-13 定稿：背板纹（T2 点阵+blur）试过后主人撤了——纯黑幕就好 */
       background: rgba(0,0,0,0.7);
       z-index: 9999;
       display: flex;
@@ -241,7 +241,7 @@ function injectStyles() {
       width: 90%;
       max-width: 1000px;
       height: 85vh;
-      background: #1e1e1e;
+      background: var(--ml-bg-0);
       border-radius: 12px;
       box-shadow: 0 10px 40px rgba(0,0,0,0.5);
       display: flex;
@@ -250,7 +250,7 @@ function injectStyles() {
     }
     .ml-panel-header {
       padding: 16px 20px;
-      border-bottom: 1px solid #333;
+      border-bottom: 1px solid var(--ml-line);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -264,9 +264,9 @@ function injectStyles() {
       width: 32px;
       height: 32px;
       border-radius: 6px;
-      background: #2a2a2a;
+      background: #f5efe5;
       border: none;
-      color: #888;
+      color: var(--ml-text-mute);
       font-size: 18px;
       cursor: pointer;
       display: flex;
@@ -274,7 +274,7 @@ function injectStyles() {
       justify-content: center;
     }
     .ml-panel-close:hover {
-      background: #444;
+      background: var(--ml-line);
       color: #fff;
     }
     .ml-panel-body {
@@ -284,14 +284,14 @@ function injectStyles() {
     }
     .ml-sidebar {
       width: 220px;
-      background: #252525;
-      border-right: 1px solid #333;
+      background: var(--ml-bg-1);
+      border-right: 1px solid var(--ml-line);
       overflow-y: auto;
       padding: 12px;
     }
     .ml-sidebar-title {
       font-size: 11px;
-      color: #888;
+      color: var(--ml-text-mute);
       text-transform: uppercase;
       letter-spacing: 1px;
       margin-bottom: 8px;
@@ -301,14 +301,14 @@ function injectStyles() {
       border-radius: 6px;
       cursor: pointer;
       font-size: 12px;
-      color: #ccc;
+      color: #d5cbbc;
       margin-bottom: 2px;
     }
     .ml-cat-item:hover {
-      background: #333;
+      background: var(--ml-line);
     }
     .ml-cat-item.active {
-      background: #4a9eff;
+      background: var(--ml-accent);
       color: #fff;
     }
     .ml-subcat-item {
@@ -316,26 +316,30 @@ function injectStyles() {
       border-radius: 4px;
       cursor: pointer;
       font-size: 11px;
-      color: #999;
+      color: var(--ml-text-mute);
       margin-bottom: 1px;
     }
     .ml-subcat-item:hover {
-      background: #333;
-      color: #ccc;
+      background: var(--ml-line);
+      color: #d5cbbc;
     }
     .ml-subcat-item.active {
-      background: #3a3a3a;
-      color: #4a9eff;
+      background: var(--ml-bg-1);
+      color: var(--ml-accent);
     }
     .ml-main {
       flex: 1;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      /* 画布点阵（2026-12-13 主人钦定 U1）：与背板 T2 同一套 24px 点格语言，
+         面板内部=画布、卡片=画布上的节点；中灰点在深浅主题下都成立 */
+      background-image: radial-gradient(rgba(128,128,128,.16) 1px, transparent 1.4px);
+      background-size: 24px 24px;
     }
     .ml-toolbar {
       padding: 12px 16px;
-      border-bottom: 1px solid #333;
+      border-bottom: 1px solid var(--ml-line);
       display: flex;
       gap: 10px;
       align-items: center;
@@ -345,9 +349,9 @@ function injectStyles() {
       height: 32px;
       padding: 0 12px;
       border-radius: 8px;
-      border: 1px solid #383840;
-      background: #26262b;
-      color: #b9bec7;
+      border: 1px solid var(--ml-bg-3);
+      background: #f5efe5;
+      color: var(--ml-text-dim);
       font-family: inherit;
       font-size: 12px;
       font-weight: 600;
@@ -358,7 +362,7 @@ function injectStyles() {
       gap: 5px;
       transition: background .15s ease, border-color .15s ease, color .15s ease, transform .06s ease;
     }
-    .ml-toolbar-btn:hover { background: #303038; border-color: #4a4a56; color: #e3e6eb; }
+    .ml-toolbar-btn:hover { background: var(--ml-bg-3); border-color: var(--ml-line-strong); color: var(--ml-text); }
     .ml-toolbar-btn:active { transform: translateY(1px); }
     .ml-toolbar-btn[disabled] { opacity: .5; cursor: default; transform: none; }
     /* 顶部「输出触发词」开关 */
@@ -372,7 +376,7 @@ function injectStyles() {
     }
     .ml-switch-label {
       font-size: 11px;
-      color: #8b93a0;
+      color: var(--ml-text-mute);
       user-select: none;
     }
     .ml-switch {
@@ -380,8 +384,8 @@ function injectStyles() {
       width: 30px;
       height: 16px;
       border-radius: 999px;
-      background: #3a3a42;
-      border: 1px solid #4a4a56;
+      background: var(--ml-bg-3);
+      border: 1px solid var(--ml-line-strong);
       cursor: pointer;
       transition: background .16s ease, border-color .16s ease;
       flex-shrink: 0;
@@ -394,16 +398,16 @@ function injectStyles() {
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #9aa2ad;
+      background: var(--ml-text-mute);
       transition: transform .16s ease, background .16s ease;
     }
     .ml-switch.on {
-      background: rgba(74,158,255,.28);
-      border-color: #4a9eff;
+      background: color-mix(in srgb, var(--ml-accent) 28%, transparent);
+      border-color: var(--ml-accent);
     }
     .ml-switch.on::after {
       transform: translateX(14px);
-      background: #6fb4ff;
+      background: var(--ml-accent-hi);
     }
     /* 条目里的小号启用开关 */
     .ml-name-row {
@@ -412,7 +416,15 @@ function injectStyles() {
       gap: 6px;
       min-width: 0;
     }
-    .ml-name-row .ml-name { min-width: 0; }
+    .ml-name-row .ml-name { min-width: 0; flex: 1 1 auto; }
+    .ml-grip {
+      flex: 0 0 auto;
+      color: var(--ml-line-strong);
+      font-size: 12px;
+      line-height: 1;
+      user-select: none;
+      cursor: grab;
+    }
     .ml-switch-sm {
       width: 24px;
       height: 13px;
@@ -445,10 +457,10 @@ function injectStyles() {
       max-height: 84vh;
       display: flex;
       flex-direction: column;
-      border: 1px solid #3a3d44;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 12px;
-      background: #1e2024;
-      color: #e6e8ea;
+      background: #efe8db;
+      color: var(--ml-text);
       box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
       overflow: hidden;
     }
@@ -457,9 +469,9 @@ function injectStyles() {
       align-items: center;
       gap: 8px;
       padding: 10px 12px;
-      border-bottom: 1px solid #33363c;
-      background: #24262b;
-      color: #e6e8ea;
+      border-bottom: 1px solid var(--ml-line)63c;
+      background: #f5efe5;
+      color: var(--ml-text);
       font-size: 13px;
       font-weight: 600;
     }
@@ -483,7 +495,7 @@ function injectStyles() {
       width: 100%;
       border-radius: 8px;
       overflow: hidden;
-      background: #101317;
+      background: var(--ml-bg-0);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -503,21 +515,21 @@ function injectStyles() {
       font-size: 12px;
       line-height: 1.5;
     }
-    .ml-detail-grid dt { color: #8d949c; }
-    .ml-detail-grid dd { color: #e6e8ea; }
+    .ml-detail-grid dt { color: var(--ml-text-mute); }
+    .ml-detail-grid dd { color: var(--ml-text); }
     .ml-detail-grid dd { margin: 0; word-break: break-all; user-select: text; }
     .ml-detail-block {
-      border: 1px solid #33363c;
+      border: 1px solid var(--ml-line)63c;
       border-radius: 8px;
       padding: 8px 10px;
-      background: #24262b;
+      background: #f5efe5;
       font-size: 12px;
     }
     .ml-detail-block h4 {
       margin: 0 0 6px;
       font-size: 11px;
       font-weight: 600;
-      color: #8d949c;
+      color: var(--ml-text-mute);
       display: flex;
       align-items: center;
       gap: 6px;
@@ -532,10 +544,10 @@ function injectStyles() {
       align-items: center;
       gap: 4px;
       padding: 2px 4px 2px 8px;
-      border: 1px solid #3a4560;
+      border: 1px solid var(--ml-line-strong);
       border-radius: 10px;
-      background: rgba(74, 158, 255, .12);
-      color: #9ecbff;
+      background: rgba(204, 120, 92, .12);
+      color: var(--ml-accent-hi);
       cursor: pointer;
       font-size: 11px;
     }
@@ -546,7 +558,7 @@ function injectStyles() {
       border: 0;
       border-radius: 50%;
       background: transparent;
-      color: #8d949c;
+      color: var(--ml-text-mute);
       font: 11px/14px Arial, sans-serif;
       cursor: pointer;
     }
@@ -561,27 +573,27 @@ function injectStyles() {
       min-width: 0;
       height: 24px;
       padding: 0 7px;
-      border: 1px solid #3a3d44;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 5px;
-      background: #1a1c20;
-      color: #e6e8ea;
+      background: var(--ml-bg-3);
+      color: var(--ml-text);
       font-size: 11px;
       outline: none;
     }
-    .ml-tag-add input:focus { border-color: #4a9eff; }
+    .ml-tag-add input:focus { border-color: var(--ml-accent); }
     .ml-tag-add button {
       flex: 0 0 auto;
       height: 24px;
       padding: 0 10px;
-      border: 1px solid #4a9eff;
+      border: 1px solid var(--ml-accent);
       border-radius: 5px;
-      background: rgba(74, 158, 255, .16);
-      color: #9ecbff;
+      background: rgba(204, 120, 92, .16);
+      color: var(--ml-accent-hi);
       font-size: 11px;
       cursor: pointer;
     }
-    .ml-detail-tag:hover { background: rgba(74, 158, 255, .22); }
-    .ml-detail-empty { color: #8d949c; font-size: 11px; }
+    .ml-detail-tag:hover { background: rgba(204, 120, 92, .22); }
+    .ml-detail-empty { color: var(--ml-text-mute); font-size: 11px; }
     /* 备注 */
     .ml-detail-notes {
       width: 100%;
@@ -589,20 +601,20 @@ function injectStyles() {
       min-height: 54px;
       max-height: 120px;
       padding: 6px 8px;
-      border: 1px solid #3a3d44;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 6px;
-      background: #1a1c20;
-      color: #e6e8ea;
+      background: var(--ml-bg-3);
+      color: var(--ml-text);
       font: 11px/1.5 Arial, "Microsoft YaHei", sans-serif;
       resize: vertical;
       outline: none;
     }
-    .ml-detail-notes:focus { border-color: #4a9eff; }
+    .ml-detail-notes:focus { border-color: var(--ml-accent); }
     /* tabs */
     .ml-detail-tabs {
       display: flex;
       gap: 2px;
-      border-bottom: 1px solid #33363c;
+      border-bottom: 1px solid var(--ml-line)63c;
       padding: 0 2px;
     }
     .ml-detail-tab {
@@ -610,12 +622,12 @@ function injectStyles() {
       border: 0;
       border-bottom: 2px solid transparent;
       background: transparent;
-      color: #8d949c;
+      color: var(--ml-text-mute);
       font-size: 12px;
       cursor: pointer;
     }
-    .ml-detail-tab:hover { color: #c9d3dd; }
-    .ml-detail-tab.active { color: #6fb4ff; border-bottom-color: #4a9eff; }
+    .ml-detail-tab:hover { color: #55534b; }
+    .ml-detail-tab.active { color: var(--ml-accent-hi); border-bottom-color: var(--ml-accent); }
     .ml-detail-tabpane { min-height: 90px; padding: 10px 2px; }
     .ml-detail-imgs {
       display: grid;
@@ -628,10 +640,10 @@ function injectStyles() {
       object-fit: cover;
       border-radius: 6px;
       cursor: zoom-in;
-      background: #101317;
+      background: var(--ml-bg-0);
     }
     .ml-detail-desc {
-      color: #cfd6dd;
+      color: #55534b;
       font-size: 12px;
       line-height: 1.6;
       white-space: pre-wrap;
@@ -652,21 +664,21 @@ function injectStyles() {
       align-items: center;
       gap: 8px;
       padding: 7px 9px;
-      border: 1px solid #33363c;
+      border: 1px solid var(--ml-line)63c;
       border-radius: 7px;
-      background: #24262b;
+      background: #f5efe5;
       font-size: 11px;
     }
-    .ml-detail-ver-item.cur { border-color: #4a9eff; }
+    .ml-detail-ver-item.cur { border-color: var(--ml-accent); }
     .ml-detail-ver-main { flex: 1 1 auto; min-width: 0; }
-    .ml-detail-ver-name { color: #e6e8ea; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ml-detail-ver-sub { color: #8d949c; margin-top: 2px; }
+    .ml-detail-ver-name { color: var(--ml-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ml-detail-ver-sub { color: var(--ml-text-mute); margin-top: 2px; }
     .ml-detail-foot {
       display: flex;
       gap: 8px;
       padding: 10px 12px;
-      border-top: 1px solid #33363c;
-      background: #24262b;
+      border-top: 1px solid var(--ml-line)63c;
+      background: #f5efe5;
     }
     .ml-detail-btn {
       flex: 1 1 auto;
@@ -675,15 +687,15 @@ function injectStyles() {
       align-items: center;
       justify-content: center;
       gap: 6px;
-      border: 1px solid #3a3d44;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 6px;
-      background: #2a2d33;
-      color: #e6e8ea;
+      background: var(--ml-bg-1);
+      color: var(--ml-text);
       font-size: 12px;
       cursor: pointer;
     }
-    .ml-detail-btn:hover { border-color: #4a9eff; color: #9ecbff; }
-    .ml-detail-btn.primary { border-color: #4a9eff; background: rgba(74, 158, 255, .16); color: #9ecbff; }
+    .ml-detail-btn:hover { border-color: var(--ml-accent); color: var(--ml-accent-hi); }
+    .ml-detail-btn.primary { border-color: var(--ml-accent); background: rgba(204, 120, 92, .16); color: var(--ml-accent-hi); }
 
     /* 条目里的触发词按钮 */
     .ml-trig-btn {
@@ -693,26 +705,24 @@ function injectStyles() {
       border-radius: 4px;
       border: none;
       background: transparent;
-      color: #7f8a99;
-      font-size: 11px;
-      line-height: 1;
+      color: var(--ml-text-mute);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       transition: background .15s ease, color .15s ease, transform .15s ease;
     }
-    .ml-trig-btn:hover { background: #2a3442; color: #6fb4ff; }
+    .ml-trig-btn:hover { background: var(--ml-bg-3); color: var(--ml-accent-hi); }
     .ml-trig-btn.empty { opacity: .32; cursor: default; }
-    .ml-trig-btn.empty:hover { background: transparent; color: #7f8a99; }
-    .ml-trig-btn.open { color: #6fb4ff; transform: rotate(180deg); }
+    .ml-trig-btn.empty:hover { background: transparent; color: var(--ml-text-mute); }
+    .ml-trig-btn.open { color: var(--ml-accent-hi); transform: rotate(180deg); }
     /* 展开的触发词面板 */
     .ml-trig-panel {
       margin: -2px 0 4px;
       padding: 6px 8px;
-      background: #232329;
-      border: 1px solid #34343d;
-      border-left: 2px solid rgba(74,158,255,.5);
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-bg-3);
+      border-left: 2px solid color-mix(in srgb, var(--ml-accent) 50%, transparent);
       border-radius: 8px;
       min-width: 0;
     }
@@ -724,7 +734,7 @@ function injectStyles() {
     }
     .ml-trig-title {
       font-size: 10px;
-      color: #8b93a0;
+      color: var(--ml-text-mute);
       flex: 1 1 auto;
       min-width: 0;
       white-space: nowrap;
@@ -737,18 +747,19 @@ function injectStyles() {
       white-space: nowrap;
       flex-shrink: 0;
       border-radius: 4px;
-      border: 1px solid #3a3a44;
-      background: #26262b;
-      color: #9aa2ad;
+      border: 1px solid var(--ml-bg-3);
+      background: #f5efe5;
+      color: var(--ml-text-mute);
       font-size: 10px;
       cursor: pointer;
       font-family: inherit;
     }
-    .ml-trig-mini:hover { background: #303038; color: #e3e6eb; border-color: #4a4a56; }
+    .ml-trig-mini:hover { background: var(--ml-bg-3); color: var(--ml-text); border-color: var(--ml-line-strong); }
     .ml-trig-chips {
       display: flex;
-      flex-direction: column;
-      gap: 3px;
+      flex-direction: row;      /* 试衣间 N0 细节回归：横排小药丸换行，不再竖条 */
+      flex-wrap: wrap;
+      gap: 4px;
       max-height: 132px;
       overflow-y: auto;
       overflow-x: hidden;
@@ -783,18 +794,18 @@ function injectStyles() {
       overflow: hidden;
     }
     .ml-trig-chip.on {
-      background: rgba(74,158,255,.16);
-      border-color: rgba(74,158,255,.45);
-      color: #b8dcff;
+      background: color-mix(in srgb, var(--ml-accent) 16%, transparent);
+      border-color: rgba(204,120,92,.45);
+      color: var(--ml-accent-hi);
     }
-    .ml-trig-chip.on:hover { background: rgba(74,158,255,.26); }
+    .ml-trig-chip.on:hover { background: color-mix(in srgb, var(--ml-accent) 26%, transparent); }
     .ml-trig-chip.off {
-      background: #26262b;
-      border-color: #34343d;
-      color: #61686f;
+      background: #f5efe5;
+      border-color: var(--ml-bg-3);
+      color: var(--ml-text-mute);
       text-decoration: line-through;
     }
-    .ml-trig-chip.off:hover { color: #9aa2ad; }
+    .ml-trig-chip.off:hover { color: var(--ml-text-mute); }
     /* 宽版迷你对话框（下载/更新用） */
     /* 用复合选择器提高优先级（.ml-mini 在后面定义，单类名会被它盖掉） */
     .ml-mini.ml-mini-wide { width: 560px; max-width: 92%; }
@@ -805,8 +816,8 @@ function injectStyles() {
     .ml-mini-inline .ml-mini-input { flex: 1 1 auto; }
     .ml-mini-btn { height: 32px; padding: 0 14px; flex: 0 0 auto; }
     .ml-mini-select { height: 32px; font-size: 12px; }
-    .ml-dim { color: #7d8794; font-size: 11px; }
-    .ml-dl-info { font-size: 12px; color: #d6dce6; line-height: 1.6; min-height: 18px; }
+    .ml-dim { color: var(--ml-text-mute); font-size: 11px; }
+    .ml-dl-info { font-size: 12px; color: #3d3d3a; line-height: 1.6; min-height: 18px; }
     .ml-key-row {
       display: flex;
       align-items: center;
@@ -825,21 +836,21 @@ function injectStyles() {
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .ml-key-text.ok { color: #9fdcae; }
-    .ml-key-text.warn { color: #e8c07a; }
+    .ml-key-text.ok { color: #2f7d4f; }
+    .ml-key-text.warn { color: #b07d1e; }
     .ml-progress {
       height: 8px;
       border-radius: 999px;
-      background: #26262b;
-      border: 1px solid #34343d;
+      background: #f5efe5;
+      border: 1px solid var(--ml-bg-3);
       overflow: hidden;
       position: relative;
     }
     .ml-progress-bar {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #3d8bf2, #6fb4ff);
-      color: #cfe2ff;
+      background: linear-gradient(90deg, var(--ml-accent-hi), var(--ml-accent-hi));
+      color: var(--ml-accent-hi);
       font-size: 9px;
       text-align: center;
       line-height: 8px;
@@ -860,38 +871,38 @@ function injectStyles() {
       align-items: center;
       gap: 10px;
       padding: 8px 10px;
-      background: #26262b;
-      border: 1px solid #34343d;
+      background: #f5efe5;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 10px;
       transition: border-color .15s ease, background .15s ease;
     }
-    .ml-update-row:hover { border-color: #4a4a56; background: #2a2a31; }
+    .ml-update-row:hover { border-color: var(--ml-line-strong); background: var(--ml-bg-1); }
     .ml-update-left { flex: 1 1 auto; min-width: 0; }
     .ml-update-name {
       font-size: 12px;
-      color: #e6ebf2;
+      color: var(--ml-text);
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .ml-update-sub { font-size: 11px; color: #8b93a0; margin-top: 2px; }
+    .ml-update-sub { font-size: 11px; color: var(--ml-text-mute); margin-top: 2px; }
     .ml-update-btn { height: 28px; padding: 0 10px; font-size: 11px; }
-    .ml-update-empty { padding: 24px 8px; text-align: center; color: #7d8794; font-size: 12px; }
+    .ml-update-empty { padding: 24px 8px; text-align: center; color: var(--ml-text-mute); font-size: 12px; }
     /* 缩略图通用 */
     .ml-thumb-box {
       flex-shrink: 0;
       border-radius: 6px;
       overflow: hidden;
-      background: #1c1f24;
+      background: var(--ml-bg-3);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #4a5058;
+      color: var(--ml-line-strong);
     }
     .ml-tgm-thumb, .ml-thumb-box.ml-tgm-thumb { width: 44px; height: 44px; }
     .ml-tgm-thumb { object-fit: cover; display: block; }
-    .ml-thumb-box.empty { font-size: 18px; border: 1px dashed #34343d; }
+    .ml-thumb-box.empty { font-size: 18px; border: 1px dashed var(--ml-bg-3); }
     .ml-update-thumbs {
       display: flex;
       align-items: center;
@@ -900,14 +911,14 @@ function injectStyles() {
     }
     .ml-update-thumb, .ml-thumb-box.ml-update-thumb { width: 42px; height: 42px; }
     .ml-update-thumb { object-fit: cover; display: block; }
-    .ml-update-arrow { color: #5c636d; font-size: 12px; }
+    .ml-update-arrow { color: #b5ac9c; font-size: 12px; }
     /* 单 LoRA 对话框头部（触发词编辑 / 版本列表共用） */
     .ml-tgv-head {
       display: flex;
       gap: 10px;
       align-items: center;
       padding-bottom: 10px;
-      border-bottom: 1px solid #34343d;
+      border-bottom: 1px solid var(--ml-bg-3);
     }
     .ml-tgv-thumb, .ml-thumb-box.ml-tgv-thumb { width: 46px; height: 46px; }
     .ml-tgv-thumb { object-fit: cover; display: block; }
@@ -926,13 +937,13 @@ function injectStyles() {
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      background: #26262b;
-      border: 1px solid #34343d;
+      background: #f5efe5;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 8px;
       padding: 5px 8px;
       transition: border-color .15s ease;
     }
-    .ml-tgv-row:hover { border-color: #4a4a56; }
+    .ml-tgv-row:hover { border-color: var(--ml-line-strong); }
     .ml-tgv-dot {
       width: 14px;
       height: 14px;
@@ -940,14 +951,14 @@ function injectStyles() {
       border-radius: 50%;
       flex-shrink: 0;
       cursor: pointer;
-      border: 1px solid #4a4a56;
-      background: #2f2f36;
+      border: 1px solid var(--ml-line-strong);
+      background: var(--ml-bg-1);
       transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
     }
     .ml-tgv-dot.on {
-      background: #4a9eff;
-      border-color: #6fb4ff;
-      box-shadow: 0 0 0 2px rgba(74,158,255,.18);
+      background: var(--ml-accent);
+      border-color: var(--ml-accent-hi);
+      box-shadow: 0 0 0 2px rgba(204,120,92,.18);
     }
     .ml-tgv-input {
       flex: 1 1 auto;
@@ -955,10 +966,10 @@ function injectStyles() {
       min-height: 32px;
       max-height: 170px;
       padding: 6px 8px;
-      background: #1b1e23;
+      background: #efe8db;
       border: 1px solid transparent;
       border-radius: 6px;
-      color: #e6ebf2;
+      color: var(--ml-text);
       font-family: inherit;
       font-size: 12px;
       line-height: 1.5;
@@ -967,8 +978,8 @@ function injectStyles() {
       overflow-y: auto;
       transition: border-color .15s ease, background .15s ease;
     }
-    .ml-tgv-input:hover { border-color: #3a3a44; }
-    .ml-tgv-input:focus { border-color: #4a9eff; background: #15181d; }
+    .ml-tgv-input:hover { border-color: var(--ml-bg-3); }
+    .ml-tgv-input:focus { border-color: var(--ml-accent); background: var(--ml-bg-0); }
     .ml-tgv-del {
       width: 22px;
       height: 22px;
@@ -977,14 +988,14 @@ function injectStyles() {
       border: none;
       border-radius: 5px;
       background: transparent;
-      color: #7f8a99;
+      color: var(--ml-text-mute);
       font-size: 14px;
       line-height: 1;
       cursor: pointer;
     }
-    .ml-tgv-del:hover { background: #3a2626; color: #ff9b9b; }
-    .ml-tgv-count { font-size: 10px; color: #7d8794; text-align: right; padding: 2px 4px; }
-    .ml-tgv-empty { padding: 18px 8px; text-align: center; color: #7d8794; font-size: 12px; }
+    .ml-tgv-del:hover { background: var(--ml-bg-3); color: #e58878; }
+    .ml-tgv-count { font-size: 10px; color: var(--ml-text-mute); text-align: right; padding: 2px 4px; }
+    .ml-tgv-empty { padding: 18px 8px; text-align: center; color: var(--ml-text-mute); font-size: 12px; }
     /* 版本列表 */
     .ml-ver-list {
       max-height: 340px;
@@ -999,20 +1010,20 @@ function injectStyles() {
       align-items: center;
       gap: 10px;
       padding: 8px 10px;
-      background: #26262b;
-      border: 1px solid #34343d;
+      background: #f5efe5;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 10px;
       transition: border-color .15s ease, background .15s ease;
     }
-    .ml-ver-card:hover { border-color: #4a4a56; background: #2a2a31; }
-    .ml-ver-card.current { border-color: rgba(74,158,255,.5); background: rgba(74,158,255,.08); }
+    .ml-ver-card:hover { border-color: var(--ml-line-strong); background: var(--ml-bg-1); }
+    .ml-ver-card.current { border-color: color-mix(in srgb, var(--ml-accent) 50%, transparent); background: rgba(204,120,92,.08); }
     .ml-ver-thumb, .ml-thumb-box.ml-ver-thumb { width: 52px; height: 52px; }
     .ml-ver-thumb { object-fit: cover; display: block; }
     .ml-ver-info { flex: 1 1 auto; min-width: 0; }
     .ml-ver-name {
       font-size: 12px;
       font-weight: 600;
-      color: #e6ebf2;
+      color: var(--ml-text);
       display: flex;
       align-items: center;
       gap: 6px;
@@ -1020,15 +1031,15 @@ function injectStyles() {
     .ml-ver-badge {
       font-size: 9px;
       font-weight: 700;
-      color: #04121f;
-      background: #4a9eff;
+      color: #ffffff;
+      background: var(--ml-accent);
       border-radius: 4px;
       padding: 1px 5px;
     }
-    .ml-ver-sub { font-size: 11px; color: #8b93a0; margin-top: 2px; }
+    .ml-ver-sub { font-size: 11px; color: var(--ml-text-mute); margin-top: 2px; }
     .ml-ver-tw {
       font-size: 10px;
-      color: #6f7681;
+      color: var(--ml-text-mute);
       margin-top: 3px;
       white-space: nowrap;
       overflow: hidden;
@@ -1042,9 +1053,9 @@ function injectStyles() {
       align-items: center;
       gap: 8px;
       padding: 12px 16px;
-      border-bottom: 1px solid #333;
+      border-bottom: 1px solid var(--ml-line);
     }
-    .ml-trig-mgr-title { font-size: 13px; font-weight: 700; color: #e6ebf2; margin-right: 6px; }
+    .ml-trig-mgr-title { font-size: 13px; font-weight: 700; color: var(--ml-text); margin-right: 6px; }
     .ml-trig-mgr-list {
       flex: 1 1 auto;
       overflow-y: auto;
@@ -1057,8 +1068,8 @@ function injectStyles() {
       display: flex;
       gap: 8px;
       padding: 8px 10px;
-      background: #26262b;
-      border: 1px solid #34343d;
+      background: #f5efe5;
+      border: 1px solid var(--ml-bg-3);
       border-radius: 8px;
     }
     .ml-tgm-body { flex: 1 1 auto; min-width: 0; }
@@ -1071,25 +1082,25 @@ function injectStyles() {
     .ml-tgm-name {
       font-size: 12px;
       font-weight: 600;
-      color: #e6ebf2;
+      color: var(--ml-text);
       flex: 1 1 auto;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .ml-tgm-count { font-size: 10px; color: #6fb4ff; margin-right: 4px; }
+    .ml-tgm-count { font-size: 10px; color: var(--ml-accent-hi); margin-right: 4px; }
     /* 卡片右键菜单 */
     .ml-ctx {
       position: fixed;
       z-index: 100002;
       min-width: 178px;
       padding: 6px;
-      background: #232329;
-      border: 1px solid #3a3a44;
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-bg-3);
       border-radius: 10px;
       box-shadow: 0 12px 32px rgba(0,0,0,.62);
       font-size: 12px;
-      color: #c6cbd3;
+      color: var(--ml-text-dim);
       animation: mlCtxIn .1s ease-out;
     }
     @keyframes mlCtxIn {
@@ -1098,7 +1109,7 @@ function injectStyles() {
     }
     .ml-ctx-title {
       padding: 5px 10px 6px;
-      color: #7d8794;
+      color: var(--ml-text-mute);
       font-size: 10px;
       letter-spacing: .4px;
       white-space: nowrap;
@@ -1115,30 +1126,30 @@ function injectStyles() {
       white-space: nowrap;
       transition: background .12s ease, color .12s ease;
     }
-    .ml-ctx-item:hover { background: #2f3540; color: #eef1f6; }
+    .ml-ctx-item:hover { background: var(--ml-bg-1); color: #3d3d3a; }
     .ml-ctx-item .ico { width: 14px; text-align: center; opacity: .9; }
-    .ml-ctx-item.danger:hover { background: #3a2626; color: #ffb4b4; }
-    .ml-ctx-sep { height: 1px; margin: 5px 6px; background: #34343d; }
+    .ml-ctx-item.danger:hover { background: var(--ml-bg-3); color: #cf5a4a; }
+    .ml-ctx-sep { height: 1px; margin: 5px 6px; background: var(--ml-bg-3); }
     /* 没有预览时的上传占位 */
     .ml-thumb-upload {
       width: 100%;
       height: 100%;
-      background: #2b2b31;
-      border-bottom: 1px dashed #4a4a56;
+      background: var(--ml-bg-1);
+      border-bottom: 1px dashed var(--ml-line-strong);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      color: #8b93a0;
+      color: var(--ml-text-mute);
       font-size: 11px;
       cursor: pointer;
       transition: background .15s ease, color .15s ease, border-color .15s ease;
     }
     .ml-thumb-upload:hover {
-      background: #313a45;
-      border-color: #4a9eff;
-      color: #9ccdff;
+      background: var(--ml-bg-3);
+      border-color: var(--ml-accent);
+      color: var(--ml-accent-hi);
     }
     .ml-thumb-upload .ico { font-size: 20px; line-height: 1; }
     /* 面板内迷你对话框（改名用，替代浏览器 prompt） */
@@ -1156,8 +1167,8 @@ function injectStyles() {
     .ml-mini {
       width: 320px;
       max-width: 86%;
-      background: #232329;
-      border: 1px solid #3a3a44;
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-bg-3);
       border-radius: 12px;
       box-shadow: 0 16px 40px rgba(0,0,0,.6);
       padding: 14px;
@@ -1165,51 +1176,51 @@ function injectStyles() {
       flex-direction: column;
       gap: 10px;
     }
-    .ml-mini-title { font-size: 12px; font-weight: 700; color: #e6ebf2; }
-    .ml-mini-hint { font-size: 11px; color: #8b93a0; word-break: break-all; }
+    .ml-mini-title { font-size: 12px; font-weight: 700; color: var(--ml-text); }
+    .ml-mini-hint { font-size: 11px; color: var(--ml-text-mute); word-break: break-all; }
     .ml-mini-input {
       height: 32px;
       padding: 0 10px;
-      background: #1b1e23;
-      border: 1px solid #4a9eff;
+      background: #efe8db;
+      border: 1px solid var(--ml-accent);
       border-radius: 8px;
-      color: #e6ebf2;
+      color: var(--ml-text);
       font-family: inherit;
       font-size: 12px;
       outline: none;
-      box-shadow: 0 0 0 2px rgba(74,158,255,.18);
+      box-shadow: 0 0 0 2px rgba(204,120,92,.18);
     }
     .ml-mini-row { display: flex; gap: 8px; justify-content: flex-end; }
     .ml-btn-danger {
-      background: linear-gradient(180deg, #f26a6a 0%, #d94c4c 100%);
+      background: linear-gradient(180deg, #d96a5a 0%, #c64545 100%);
       color: #fff;
-      border-color: rgba(255,255,255,.14);
+      border-color: rgba(122,80,60,.16);
       box-shadow: 0 2px 10px rgba(217,76,76,.35);
     }
     .ml-btn-danger:hover {
-      background: linear-gradient(180deg, #ff8080 0%, #e15a5a 100%);
+      background: linear-gradient(180deg, #e58878 0%, #cf5a4a 100%);
       box-shadow: 0 3px 14px rgba(255,107,107,.45);
     }
     .ml-btn-danger[disabled] { opacity: .6; cursor: default; }
     .ml-search {
       flex: 1;
       padding: 8px 12px;
-      background: #2a2a2a;
-      border: 1px solid #444;
+      background: #f5efe5;
+      border: 1px solid var(--ml-line);
       border-radius: 6px;
       color: #fff;
       font-size: 12px;
       outline: none;
     }
     .ml-search:focus {
-      border-color: #4a9eff;
+      border-color: var(--ml-accent);
     }
     .ml-grid {
       flex: 1;
       overflow-y: auto;
       padding: 16px;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));   /* 试衣间 P2 密度回归：168→150 */
       grid-auto-rows: max-content;   /* 行高按内容算，别让卡片塌成一条线 */
       gap: 12px;
       align-content: start;
@@ -1217,7 +1228,7 @@ function injectStyles() {
     .ml-card {
       position: relative;
       align-self: start;
-      background: #2a2a2a;
+      background: #f5efe5;
       border-radius: 8px;
       overflow: hidden;
       cursor: pointer;
@@ -1230,12 +1241,12 @@ function injectStyles() {
       flex-direction: column;
     }
     .ml-card:hover {
-      border-color: #4a9eff;
+      border-color: var(--ml-accent);
       transform: translateY(-2px);
     }
     .ml-card.selected {
-      border-color: #4a9eff;
-      background: #2d3a4a;
+      border-color: var(--ml-accent);
+      background: #f6ece4;
     }
     .ml-card-thumb-wrap {
       /* 896:1152 竖版比例。用 padding-top 撑（aspect-ratio 在 grid 行里会被算成 0） */
@@ -1245,7 +1256,7 @@ function injectStyles() {
       padding-top: 128.5714%;   /* 1152/896 */
       flex: 0 0 auto;
       overflow: hidden;
-      background: #1e1e1e;
+      background: var(--ml-bg-0);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1257,7 +1268,7 @@ function injectStyles() {
       height: 100%;
       object-fit: cover;
       display: block;
-      background: #1e1e1e;
+      background: var(--ml-bg-0);
     }
     .ml-card-info {
       padding: 10px;
@@ -1273,14 +1284,14 @@ function injectStyles() {
     }
     .ml-card-triggers {
       font-size: 10px;
-      color: #888;
+      color: var(--ml-text-mute);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .ml-panel-footer {
       padding: 12px 16px;
-      border-top: 1px solid #333;
+      border-top: 1px solid var(--ml-line);
       display: flex;
       align-items: center;
       gap: 10px;
@@ -1319,44 +1330,42 @@ function injectStyles() {
       transform: translateY(1px);
     }
     .ml-footer-btn:focus-visible {
-      box-shadow: 0 0 0 2px rgba(74,158,255,.55);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ml-accent) 55%, transparent);
     }
-    .ml-footer-btn .ml-btn-ico {
-      font-size: 13px;
-      line-height: 1;
+    .ml-footer-btn .ml-ico {
       opacity: .95;
     }
     /* 次要按钮（取消 / 存为预设 / 预设） */
     .ml-btn-cancel,
     .ml-btn-ghost {
-      background: #26262b;
-      color: #b9bec7;
-      border-color: #383840;
+      background: #f5efe5;
+      color: var(--ml-text-dim);
+      border-color: var(--ml-bg-3);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
     }
     .ml-btn-cancel:hover,
     .ml-btn-ghost:hover {
-      background: #303038;
-      color: #e3e6eb;
-      border-color: #4a4a56;
+      background: var(--ml-bg-3);
+      color: var(--ml-text);
+      border-color: var(--ml-line-strong);
     }
-    .ml-btn-ghost:hover .ml-btn-ico {
+    .ml-btn-ghost:hover .ml-ico {
       opacity: 1;
     }
     /* 主按钮（应用） */
     .ml-btn-apply {
-      background: linear-gradient(180deg, #5aa8ff 0%, #3d8bf2 100%);
+      background: linear-gradient(180deg, var(--ml-accent) 0%, var(--ml-accent-hi) 100%);
       color: #fff;
-      border-color: rgba(255,255,255,.14);
-      box-shadow: 0 2px 10px rgba(61,139,242,.35);
+      border-color: rgba(122,80,60,.16);
+      box-shadow: 0 2px 10px color-mix(in srgb, var(--ml-accent) 35%, transparent);
       padding: 0 22px;
     }
     .ml-btn-apply:hover {
-      background: linear-gradient(180deg, #6db2ff 0%, #4a95f7 100%);
-      box-shadow: 0 3px 14px rgba(74,158,255,.5);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ml-accent) 82%, white) 0%, var(--ml-accent) 100%);
+      box-shadow: 0 3px 14px color-mix(in srgb, var(--ml-accent) 50%, transparent);
     }
     .ml-btn-apply:active {
-      box-shadow: 0 1px 6px rgba(61,139,242,.4);
+      box-shadow: 0 1px 6px rgba(204,120,92,.4);
     }
     /* 节点内提示条（替代 alert） */
     .ml-toast {
@@ -1367,10 +1376,10 @@ function injectStyles() {
       opacity: 0;
       max-width: calc(100% - 24px);
       padding: 6px 10px;
-      background: #2b3038;
-      border: 1px solid #3d4450;
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-bg-3);
       border-radius: 8px;
-      color: #d8dee8;
+      color: #3d3d3a;
       font-size: 11px;
       white-space: nowrap;
       overflow: hidden;
@@ -1381,8 +1390,8 @@ function injectStyles() {
       transition: opacity .18s ease, transform .18s ease;
     }
     .ml-toast.show { opacity: 1; transform: translate(-50%, 0); }
-    .ml-toast[data-kind="ok"]  { color: #b9f0c4; border-color: #2f6b3f; background: #22382a; }
-    .ml-toast[data-kind="err"] { color: #ffb4b4; border-color: #6b3a3a; background: #37262a; }
+    .ml-toast[data-kind="ok"]  { color: #2f6b3f; border-color: #9fc9a8; background: #e3efe2; }
+    .ml-toast[data-kind="err"] { color: #cf5a4a; border-color: #e4b3aa; background: #f7e4de; }
     /* 节点内「存为预设」输入行 */
     .ml-composer {
       display: flex;
@@ -1395,34 +1404,34 @@ function injectStyles() {
       min-width: 0;
       height: 30px;
       padding: 0 8px;
-      background: #1b1e23;
-      border: 1px solid #4a9eff;
+      background: #efe8db;
+      border: 1px solid var(--ml-accent);
       border-radius: 8px;
-      color: #e6ebf2;
+      color: var(--ml-text);
       font-family: inherit;
       font-size: 12px;
       outline: none;
-      box-shadow: 0 0 0 2px rgba(74,158,255,.18);
+      box-shadow: 0 0 0 2px rgba(204,120,92,.18);
     }
-    .ml-composer-input::placeholder { color: #6b7280; }
+    .ml-composer-input::placeholder { color: var(--ml-text-mute); }
     .ml-composer .ml-node-btn { flex: 0 0 auto; padding: 0 12px; }
     .ml-composer .ml-composer-ok {
-      background: linear-gradient(180deg, #5aa8ff 0%, #3d8bf2 100%);
-      border-color: rgba(255,255,255,.14);
+      background: linear-gradient(180deg, var(--ml-accent) 0%, var(--ml-accent-hi) 100%);
+      border-color: rgba(122,80,60,.16);
       color: #fff;
     }
     .ml-composer .ml-composer-ok:hover {
-      background: linear-gradient(180deg, #6db2ff 0%, #4a95f7 100%);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ml-accent) 82%, white) 0%, var(--ml-accent) 100%);
     }
     /* 权重值就地编辑 */
     .ml-weight-input {
       width: 48px;
       height: 18px;
       padding: 0 3px;
-      background: #1b1e23;
-      border: 1px solid #4a9eff;
+      background: #efe8db;
+      border: 1px solid var(--ml-accent);
       border-radius: 4px;
-      color: #e6ebf2;
+      color: var(--ml-text);
       font-size: 10px;
       text-align: right;
       outline: none;
@@ -1433,21 +1442,21 @@ function injectStyles() {
     .ml-weight-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     /* 二次确认的删除按钮 */
     .ml-preset-row .del.armed {
-      color: #ff6b6b;
+      color: #c64545;
       font-size: 11px;
       font-weight: 600;
       padding: 0 6px;
-      border: 1px solid #7a3a3a;
+      border: 1px solid #e4b3aa;
       border-radius: 4px;
-      background: #3a2424;
+      background: #f7e4de;
     }
     /* 预设浮层 */
     .ml-presets-menu {
       position: absolute;
       bottom: 56px;
       right: 16px;
-      background: #232329;
-      border: 1px solid #3a3a44;
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-bg-3);
       border-radius: 10px;
       padding: 6px;
       min-width: 180px;
@@ -1461,7 +1470,7 @@ function injectStyles() {
     }
     .ml-presets-empty {
       padding: 10px 8px;
-      color: #71767d;
+      color: var(--ml-text-mute);
       font-size: 11px;
       text-align: center;
     }
@@ -1470,32 +1479,59 @@ function injectStyles() {
       border-radius: 6px;
       cursor: pointer;
       font-size: 12px;
-      color: #c6cbd3;
+      color: var(--ml-text-dim);
       transition: background .12s ease, color .12s ease;
     }
     .ml-presets-item:hover {
-      background: #2f2f38;
-      color: #eef1f6;
+      background: var(--ml-bg-1);
+      color: #3d3d3a;
     }
-    .ml-presets-save {
-      padding: 8px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 12px;
-      color: #5aa8ff;
-      margin-top: 4px;
-      border-top: 1px solid #3a3a44;
-      transition: background .12s ease, color .12s ease;
-    }
-    .ml-presets-save:hover {
-      background: #25303c;
-      color: #8cc4ff;
-    }
+
 
     /* ============================================================
        设计系统：统一色板 / 圆角 / 字号 / 间距
        （放在最后，覆盖上面历史遗留的零散写法）
        ============================================================ */
+    /* ComfyUI 中性色 token（2026-12-13 换肤）：定义在 :root，body 级浮层
+       （面板/弹窗/toast）也能继承——当年「弹窗拿不到变量所以写死」的坑填了。
+       跟随 ComfyUI 主题：.scheme-dark 是其深色主题类。 */
+    :root {
+      --ml-bg-0: #e9e9eb;
+      --ml-bg-1: #f4f4f5;
+      --ml-bg-2: #ffffff;
+      --ml-bg-3: #ececee;
+      --ml-line: #dcdce0;
+      --ml-line-strong: #a8a8ae;
+      --ml-text: #171718;
+      --ml-text-dim: #494a50;
+      --ml-text-mute: #8e8e93;
+      --ml-accent: #cc785c;
+      --ml-accent-hi: #a9583e;
+      --ml-accent-soft: color-mix(in srgb, var(--ml-accent) 14%, transparent);
+      --ml-danger: #c64545;
+      --ml-r-sm: 6px;
+      --ml-r-md: 8px;
+      --ml-r-lg: 10px;
+      --ml-r-xl: 12px;
+      --ml-shadow-1: 0 2px 10px rgba(0,0,0,.10);
+      --ml-shadow-2: 0 12px 32px rgba(0,0,0,.16);
+      --ml-ring: 0 0 0 2px color-mix(in srgb, var(--ml-accent) 40%, transparent);
+    }
+    .scheme-dark {
+      --ml-bg-0: #1b1b1e;
+      --ml-bg-1: #232326;
+      --ml-bg-2: #2b2b2f;
+      --ml-bg-3: #343439;
+      --ml-line: #3d3d43;
+      --ml-line-strong: #5c5c64;
+      --ml-text: #ececee;
+      --ml-text-dim: #b4b4ba;
+      --ml-text-mute: #84848b;
+      --ml-accent-soft: color-mix(in srgb, var(--ml-accent) 20%, transparent);
+      --ml-shadow-1: 0 2px 10px rgba(0,0,0,.35);
+      --ml-shadow-2: 0 12px 32px rgba(0,0,0,.5);
+    }
+
     .ml-container,
     .ml-panel,
     .ml-mini,
@@ -1503,26 +1539,6 @@ function injectStyles() {
     .ml-toast,
     .ml-preset-pop,
     .ml-presets-menu {
-      --ml-bg-0: #16171b;
-      --ml-bg-1: #1d1e23;
-      --ml-bg-2: #23242b;
-      --ml-bg-3: #2b2d35;
-      --ml-line: #34353e;
-      --ml-line-strong: #41434f;
-      --ml-text: #e7e9ef;
-      --ml-text-dim: #a3a9b4;
-      --ml-text-mute: #6f7480;
-      --ml-accent: #4a9eff;
-      --ml-accent-hi: #6fb4ff;
-      --ml-accent-soft: rgba(74,158,255,.16);
-      --ml-danger: #ff6b6b;
-      --ml-r-sm: 6px;
-      --ml-r-md: 8px;
-      --ml-r-lg: 10px;
-      --ml-r-xl: 12px;
-      --ml-shadow-1: 0 2px 10px rgba(0,0,0,.28);
-      --ml-shadow-2: 0 12px 32px rgba(0,0,0,.55);
-      --ml-ring: 0 0 0 2px rgba(74,158,255,.45);
       color: var(--ml-text);
     }
 
@@ -1634,26 +1650,26 @@ function injectStyles() {
     .ml-btn-apply,
     .ml-node-btn-primary,
     .ml-composer-ok {
-      background: linear-gradient(180deg, #5aa8ff 0%, #3d8bf2 100%);
-      border-color: rgba(255,255,255,.14);
+      background: linear-gradient(180deg, var(--ml-accent) 0%, var(--ml-accent-hi) 100%);
+      border-color: rgba(122,80,60,.16);
       color: #fff;
-      box-shadow: 0 2px 10px rgba(61,139,242,.32);
+      box-shadow: 0 2px 10px color-mix(in srgb, var(--ml-accent) 32%, transparent);
     }
     .ml-btn-apply:hover,
     .ml-node-btn-primary:hover,
     .ml-composer-ok:hover {
-      background: linear-gradient(180deg, #6db2ff 0%, #4a95f7 100%);
-      box-shadow: 0 3px 14px rgba(74,158,255,.46);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ml-accent) 82%, white) 0%, var(--ml-accent) 100%);
+      box-shadow: 0 3px 14px color-mix(in srgb, var(--ml-accent) 46%, transparent);
       color: #fff;
     }
     .ml-btn-danger {
-      background: linear-gradient(180deg, #f26a6a 0%, #d94c4c 100%);
-      border-color: rgba(255,255,255,.14);
+      background: linear-gradient(180deg, #d96a5a 0%, #c64545 100%);
+      border-color: rgba(122,80,60,.16);
       color: #fff;
       box-shadow: 0 2px 10px rgba(217,76,76,.32);
     }
     .ml-btn-danger:hover {
-      background: linear-gradient(180deg, #ff8080 0%, #e15a5a 100%);
+      background: linear-gradient(180deg, #e58878 0%, #cf5a4a 100%);
       box-shadow: 0 3px 14px rgba(255,107,107,.44);
       color: #fff;
     }
@@ -1704,7 +1720,7 @@ function injectStyles() {
     .ml-tgv-input:focus,
     .ml-weight-input:focus {
       border-color: var(--ml-accent);
-      box-shadow: 0 0 0 2px rgba(74,158,255,.16);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ml-accent) 16%, transparent);
     }
     .ml-search::placeholder,
     .ml-mini-input::placeholder,
@@ -1722,10 +1738,10 @@ function injectStyles() {
     }
     .ml-trig-chip.on {
       background: var(--ml-accent-soft);
-      border-color: rgba(74,158,255,.5);
-      color: #bfe0ff;
+      border-color: color-mix(in srgb, var(--ml-accent) 50%, transparent);
+      color: var(--ml-accent-hi);
     }
-    .ml-trig-chip.on:hover { background: rgba(74,158,255,.26); }
+    .ml-trig-chip.on:hover { background: color-mix(in srgb, var(--ml-accent) 26%, transparent); }
     .ml-trig-chip.off {
       background: var(--ml-bg-0);
       border-color: var(--ml-line);
@@ -1767,22 +1783,16 @@ function injectStyles() {
     .ml-cat-item.active,
     .ml-subcat-item.active {
       background: var(--ml-accent-soft);
-      color: #bfe0ff;
+      color: var(--ml-accent-hi);
       border-left: 2px solid var(--ml-accent);
     }
     .ml-sidebar-title { color: var(--ml-text-mute); font-size: 10px; letter-spacing: .6px; }
 
-    /* ---------- 节点内表面色：节点底色偏浅，卡片必须更亮才看得出层次 ---------- */
+    /* ---------- 节点内表面色：token 已上 :root（见上），这里只留节点壳 ---------- */
     .ml-container {
-      --ml-bg-0: #1f2026;
-      --ml-bg-1: #292b33;
-      --ml-bg-2: #31333c;
-      --ml-bg-3: #3a3d48;
-      --ml-line: #43454f;
-      --ml-line-strong: #555866;
-      --ml-text: #eceef4;
-      --ml-text-dim: #b3b9c4;
-      --ml-text-mute: #8a9099;
+      background: var(--ml-bg-1);
+      border: 1px solid var(--ml-line);
+      border-radius: 10px;
     }
 
     /* 节点里的主按钮不用大色块（整行都是蓝的太重），改成描边强调 */
@@ -1794,8 +1804,8 @@ function injectStyles() {
     }
     .ml-node-btn-primary:hover {
       background: var(--ml-bg-3) !important;
-      border-color: rgba(74,158,255,.55) !important;
-      color: #cfe6ff !important;
+      border-color: color-mix(in srgb, var(--ml-accent) 55%, transparent) !important;
+      color: var(--ml-accent-hi) !important;
     }
 
     /* ---------- 节点内部：看起来是一整块 ---------- */
@@ -1842,11 +1852,11 @@ function injectStyles() {
       background: var(--ml-line-strong);
       border-radius: 999px;
     }
-    .ml-list::-webkit-scrollbar-thumb:hover { background: #4d4f5c; }
+    .ml-list::-webkit-scrollbar-thumb:hover { background: var(--ml-line-strong); }
 
     /* 触发词面板：用左侧强调条跟父条目连起来 */
     .ml-container .ml-trig-panel {
-      border-left: 2px solid rgba(74,158,255,.55);
+      border-left: 2px solid color-mix(in srgb, var(--ml-accent) 55%, transparent);
       border-top-left-radius: var(--ml-r-sm);
       border-bottom-left-radius: var(--ml-r-sm);
     }
@@ -1879,6 +1889,24 @@ function injectStyles() {
     }
     .ml-ico.sm { width: 12px; height: 12px; flex-basis: 12px; }
     .ml-ico.sm svg { width: 12px; height: 12px; stroke-width: 2; }
+
+    /* 图标按钮基类（2026-12-13 方案A）：只含图标的小按钮，公共部分一份写死。
+       子类只留尺寸和配色差异；彩色 hover 在本块之后重声明，压过通用 hover。 */
+    .ml-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: var(--ml-r-sm);
+      color: var(--ml-text-mute);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease, opacity .15s ease;
+    }
+    .ml-icon-btn:hover { background: var(--ml-bg-3); color: var(--ml-text); }
+    .ml-icon-btn:focus-visible { outline: none; box-shadow: var(--ml-ring); }
 
     /* 缩略图容器（拖拽手柄） */
     .ml-thumb-wrap {
@@ -1914,7 +1942,7 @@ function injectStyles() {
       height: 2px;
       border-radius: 2px;
       background: var(--ml-accent);
-      box-shadow: 0 0 8px rgba(74,158,255,.7);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--ml-accent) 70%, transparent);
     }
     .ml-item.drop-before::before { top: -3px; }
     .ml-item.drop-after::after { bottom: -3px; }
@@ -1960,16 +1988,12 @@ function injectStyles() {
     .ml-subcat-item { padding-left: 26px; }
 
     /* 列表项：右侧两个小按钮统一成 22px 方块，垂直居中 */
+    /* 尺寸差异留在子类，居中/透明底/圆角归 .ml-icon-btn 基类 */
     .ml-trig-btn,
     .ml-delete {
       width: 22px;
       height: 22px;
       flex: 0 0 22px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      border-radius: var(--ml-r-sm);
     }
     .ml-trig-btn .ml-ico,
     .ml-delete .ml-ico { opacity: .75; }
@@ -2034,15 +2058,211 @@ function injectStyles() {
     }
     .ml-card.selected {
       border-color: var(--ml-accent);
-      box-shadow: 0 0 0 1px rgba(74,158,255,.35);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--ml-accent) 35%, transparent);
     }
     .ml-card-name { padding: 6px 8px 0; }
     .ml-card-triggers { padding: 2px 8px 6px; }
 
     /* ---------- 节点内「从 C 站下预览」等小图标 ---------- */
-    .ml-trig-btn { border-radius: var(--ml-r-sm); }
-    .ml-delete { border-radius: var(--ml-r-sm); }
-    .ml-delete:hover { background: #3a2626; color: var(--ml-danger); }
+    /* 基类之后的差异重声明：触发词保留珊瑚 hover，面板关闭保留描边行为 */
+    .ml-trig-btn:hover { background: var(--ml-bg-3); color: var(--ml-accent-hi); }
+    .ml-panel-close { border: 1px solid transparent; }
+    .ml-delete:hover { background: var(--ml-bg-3); color: var(--ml-danger); }
+
+    /* ============================================================
+       概念 B · 画廊面板（2026-12-13 重设计）
+       左：大图舞台（hero + 触发词 + 权重/添加）
+       右：缩略图轨（点选切换、右键菜单、选中描边）
+       ============================================================ */
+    .ml-gallery {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .ml-stage {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      overflow: hidden;
+    }
+    .ml-hero {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--ml-bg-0);
+      border: 1px solid var(--ml-line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ml-hero > img,
+    .ml-hero > video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #201c18;
+      display: block;
+    }
+    .ml-hero-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--ml-text-mute);
+      font-size: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    .ml-hero-name {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 26px 14px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #faf9f5;
+      background: linear-gradient(180deg, rgba(24,23,21,0) 0%, rgba(24,23,21,.72) 100%);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+    .ml-hero-info {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ml-hero-triggers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-height: 54px;
+      overflow: hidden;
+    }
+    .ml-hero-triggers .ml-trig-chip { flex: 0 0 auto; }
+    .ml-hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 32px;
+    }
+    .ml-hero-add {
+      height: 32px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: 1px solid var(--ml-accent);
+      background: var(--ml-accent);
+      color: #fff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .ml-hero-add:hover { background: var(--ml-accent-hi); border-color: var(--ml-accent-hi); }
+    .ml-hero-add.in-stack {
+      background: transparent;
+      color: #c64545;
+      border-color: #e4b3aa;
+    }
+    .ml-hero-add.in-stack:hover { background: #f7e4de; border-color: #c64545; }
+    .ml-hero-weight {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+    .ml-hero-weight-label { font-size: 11px; color: var(--ml-text-dim); flex: 0 0 auto; }
+    .ml-hero-weight input[type="range"] {
+      flex: 1;
+      min-width: 40px;
+      accent-color: var(--ml-accent);
+      height: 4px;
+    }
+    .ml-hero-weight-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ml-accent);
+      min-width: 44px;
+      text-align: right;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    /* 缩略图轨 */
+    .ml-strip {
+      width: 108px;
+      flex: 0 0 auto;
+      border-left: 1px solid var(--ml-line);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ml-strip-item {
+      position: relative;
+      width: 100%;
+      height: 0;
+      padding-top: 128.5714%;   /* 896:1152，同卡片比例 */
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid transparent;
+      background: var(--ml-bg-0);
+      flex: 0 0 auto;
+      transition: border-color .12s ease, box-shadow .12s ease;
+    }
+    .ml-strip-item:hover { border-color: var(--ml-line-strong); }
+    .ml-strip-item.selected { border-color: var(--ml-accent); }
+    .ml-strip-item.focused {
+      border-color: var(--ml-accent-hi);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ml-accent) 35%, transparent);
+    }
+    .ml-strip-item > img,
+    .ml-strip-item > video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .ml-strip-check {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ml-accent);
+      color: #fff;
+      font-size: 10px;
+      line-height: 16px;
+      text-align: center;
+      z-index: 1;
+    }
+    .ml-strip-empty {
+      font-size: 11px;
+      color: var(--ml-text-mute);
+      text-align: center;
+      padding: 12px 4px;
+    }
+    .ml-strip::-webkit-scrollbar { width: 6px; }
+    .ml-strip::-webkit-scrollbar-track { background: transparent; }
+    .ml-strip::-webkit-scrollbar-thumb { background: #d5cbbc; border-radius: 3px; }
   `;
   document.head.appendChild(style);
 }
@@ -2453,8 +2673,8 @@ class MultiLoRALoader {
       title.textContent = fileName;
       title.title = fileName;
       const closeBtn = document.createElement("button");
-      closeBtn.className = "ml-detail-btn";
-      closeBtn.style.cssText = "flex:0 0 auto;width:28px;height:24px;padding:0;border:0;background:transparent";
+      closeBtn.className = "ml-icon-btn ml-detail-btn";
+      closeBtn.style.cssText = "flex:0 0 auto;width:28px;height:24px";
       closeBtn.innerHTML = mlIcon("close");
       closeBtn.onclick = () => mask.remove();
       head.append(title, closeBtn);
@@ -2845,7 +3065,7 @@ class MultiLoRALoader {
     // 详情走右键菜单；这里恢复"触发词"下拉按钮（点开可看/开关触发词）
     const trigWords = Array.isArray(item.triggers) ? item.triggers.filter(Boolean) : [];
     const trigBtn = document.createElement("button");
-    trigBtn.className = "ml-trig-btn" + (trigWords.length ? "" : " empty") + (this.isTriggersOpen(item.name) ? " open" : "");
+    trigBtn.className = "ml-icon-btn ml-trig-btn" + (trigWords.length ? "" : " empty") + (this.isTriggersOpen(item.name) ? " open" : "");
     trigBtn.innerHTML = mlIcon("chevron", "sm");
     trigBtn.title = trigWords.length
       ? `触发词 ${trigWords.length} 条（点开查看/开关）`
@@ -2885,6 +3105,18 @@ class MultiLoRALoader {
     nameEl.textContent = item.name;
     nameEl.title = item.name;
     nameRow.appendChild(nameEl);
+
+    // 试衣间 N0 细节回归（2026-12-13）：名称行右侧常驻权重值 + ⠿ 拖拽把手标识
+    const valTop = document.createElement("span");
+    valTop.className = "ml-weight-val";
+    valTop.style.cssText = "margin-left:auto;flex:0 0 auto;";
+    valTop.title = "点击直接输入权重";
+    const grip = document.createElement("span");
+    grip.className = "ml-grip";
+    grip.textContent = "⠿";
+    grip.title = "按住缩略图可以上下调整顺序";
+    nameRow.appendChild(valTop);
+    nameRow.appendChild(grip);
     info.appendChild(nameRow);
 
     const weightRow = document.createElement("div");
@@ -2911,8 +3143,11 @@ class MultiLoRALoader {
     valEl.className = "ml-weight-val";
     const paintVal = (v) => {
       valEl.textContent = v.toFixed(2);
+      valTop.textContent = v.toFixed(2);
       // 负数标红、0 标灰，宽范围下滑到哪了一眼能看出来
-      valEl.style.color = v < 0 ? "#ff8a8a" : (v === 0 ? "#7d828a" : "");
+      const col = v < 0 ? "#ff8a8a" : (v === 0 ? "#7d828a" : "");
+      valEl.style.color = col;
+      valTop.style.color = col;
     };
     paintVal(item.weight);
 
@@ -2936,7 +3171,8 @@ class MultiLoRALoader {
     // ±20 的宽范围靠拖是拖不准 0.85 这种值的，点数值区就地变输入框（不弹浏览器对话框）
     valEl.style.cursor = "pointer";
     valEl.title = "点击直接输入权重（" + W_MIN + " ~ " + W_MAX + "）";
-    valEl.onclick = () => {
+    valTop.style.cursor = "pointer";
+    const openValInput = () => {
       if (weightRow.querySelector(".ml-weight-input")) return;
       const input = document.createElement("input");
       input.type = "number";
@@ -2976,9 +3212,10 @@ class MultiLoRALoader {
       };
       input.onblur = () => finish(true);
     };
+    valEl.onclick = openValInput;
+    valTop.onclick = openValInput;
 
-    weightRow.appendChild(valEl);
-
+    // 权重值只保留名称行的 valTop 一份（双值同屏太吵）；valEl 留着当 paintVal/openValInput 的替身，不上树
     info.appendChild(weightRow);
     row.appendChild(info);
     row.appendChild(trigBtn);   // grid 第3列：在信息区之后、删除按钮之前
@@ -3027,7 +3264,7 @@ class MultiLoRALoader {
 
     // 删除按钮
     const delBtn = document.createElement("button");
-    delBtn.className = "ml-delete";
+    delBtn.className = "ml-icon-btn ml-delete";
     delBtn.textContent = "×";
     delBtn.onclick = () => {
       this.state.selected.splice(index, 1);
@@ -4956,7 +5193,7 @@ class MultiLoRALoader {
               }
               clearTimeout(armedTimer);
               fetch("/blackrin/multi_lora/presets?name=" + encodeURIComponent(nm), { method: "DELETE" })
-                .then(() => { pop.remove(); this.toast("已删除预设「" + nm + "」", "ok"); })
+                .then(() => { pop.remove(); this.loadPresets(); this.toast("已删除预设「" + nm + "」", "ok"); })
                 .catch(e => this.toast("删除失败：" + e, "err"));
             };
             row.appendChild(nameSpan);
@@ -4996,6 +5233,7 @@ class MultiLoRALoader {
       this.state.searchQuery = "";
       this.state.activeCategory = null;
       this.state.activeSubCategory = null;
+      this.state.focusedLora = null;
       this.createPanel();
     } catch (e) {
       console.error("Failed to open panel:", e);
@@ -5019,7 +5257,7 @@ class MultiLoRALoader {
       title.className = "ml-panel-title";
       title.textContent = "选择 LoRA";
       const closeBtn = document.createElement("button");
-      closeBtn.className = "ml-panel-close";
+      closeBtn.className = "ml-icon-btn ml-panel-close";
       closeBtn.textContent = "×";
       closeBtn.onclick = () => this.closePanel();
       header.appendChild(title);
@@ -5120,12 +5358,65 @@ class MultiLoRALoader {
 
       main.appendChild(toolbar);
 
-      // 网格
+      // 面板布局双轨（2026-12-13）：卡片网格（默认，主人钦定 P2）/ 画廊（概念 B）。
+      // 工具栏切换钮实时换，两种布局的渲染器都保留。
+      if (this.state.panelLayout === undefined) this.state.panelLayout = "grid";
       const grid = document.createElement("div");
       grid.className = "ml-grid";
       main.appendChild(grid);
 
+      const gallery = document.createElement("div");
+      gallery.className = "ml-gallery";
+      const stage = document.createElement("div");
+      stage.className = "ml-stage";
+      const strip = document.createElement("div");
+      strip.className = "ml-strip";
+      gallery.appendChild(stage);
+      gallery.appendChild(strip);
+      gallery.style.display = "none";
+      main.appendChild(gallery);
+
+      const layoutBtn = document.createElement("button");
+      layoutBtn.className = "ml-toolbar-btn";
+      const applyLayout = () => {
+        const g = this.state.panelLayout === "gallery";
+        grid.style.display = g ? "none" : "";
+        gallery.style.display = g ? "" : "none";
+        layoutBtn.innerHTML = g
+          ? mlIcon("panel") + "<span>网格</span>"
+          : mlIcon("layers") + "<span>画廊</span>";
+        layoutBtn.title = g ? "切回卡片网格" : "切成大图画廊";
+      };
+      layoutBtn.onclick = () => {
+        this.state.panelLayout = this.state.panelLayout === "grid" ? "gallery" : "grid";
+        applyLayout();
+        this.renderGrid(main);
+      };
+      toolbar.appendChild(layoutBtn);
+      applyLayout();
+
+      // ↑↓ 键切换焦点（画廊键盘导航）
+      overlay.tabIndex = -1;
+      overlay.addEventListener("keydown", (ev) => {
+        if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+        if (this.state.panelLayout !== "gallery") return;
+        const stripEl = this.panelEl && this.panelEl.querySelector(".ml-strip");
+        if (!stripEl) return;
+        const names = [...stripEl.querySelectorAll(".ml-strip-item")].map(el => el.dataset.name);
+        if (!names.length) return;
+        ev.preventDefault();
+        const cur = names.indexOf(this.state.focusedLora);
+        const next = ev.key === "ArrowDown"
+          ? Math.min(names.length - 1, cur + 1)
+          : Math.max(0, (cur < 0 ? 0 : cur - 1));
+        this.state.focusedLora = names[next];
+        this.renderGrid(this.panelEl.querySelector(".ml-main"));
+        const act = stripEl.querySelector(".ml-strip-item.focused");
+        if (act) act.scrollIntoView({ block: "nearest" });
+      });
+
       this.renderGrid(main);
+      setTimeout(() => overlay.focus(), 0);
       body.appendChild(main);
       panel.appendChild(body);
 
@@ -5248,8 +5539,14 @@ class MultiLoRALoader {
     }
   }
 
-  // 渲染网格
+  // 布局分发（2026-12-13）：卡片网格（默认）/ 大图画廊，工具栏可切
   renderGrid(main) {
+    if (this.state.panelLayout === "gallery") this.renderGallery(main);
+    else this.renderGridCards(main);
+  }
+
+  // 渲染卡片网格（老布局 P2，主人钦定回归默认）
+  renderGridCards(main) {
     try {
       const grid = main.querySelector(".ml-grid");
       if (!grid) return;
@@ -5257,15 +5554,12 @@ class MultiLoRALoader {
 
       let filtered = this.state.allLoras;
 
-      // 按分类过滤
       if (this.state.activeCategory) {
         filtered = filtered.filter(l => parseCategories(l.name).top === this.state.activeCategory);
       }
       if (this.state.activeSubCategory) {
         filtered = filtered.filter(l => parseCategories(l.name).sub === this.state.activeSubCategory);
       }
-
-      // 按搜索过滤
       if (this.state.searchQuery) {
         const q = this.state.searchQuery.toLowerCase();
         filtered = filtered.filter(l => l.name.toLowerCase().includes(q));
@@ -5273,7 +5567,7 @@ class MultiLoRALoader {
 
       if (filtered.length === 0) {
         const empty = document.createElement("div");
-        empty.style.cssText = "grid-column: 1/-1; text-align: center; color: #666; padding: 40px;";
+        empty.style.cssText = "grid-column: 1/-1; text-align: center; color: var(--ml-text-mute); padding: 40px;";
         empty.textContent = "没有匹配的 LoRA";
         grid.appendChild(empty);
         return;
@@ -5283,7 +5577,6 @@ class MultiLoRALoader {
         const card = document.createElement("div");
         card.className = "ml-card" + (this.state.tempSelected.find(s => s.name === lora.name) ? " selected" : "");
 
-        // 缩略图（容器必须有固定高度，否则在 flex 里会被压扁）
         const thumb = document.createElement("div");
         thumb.className = "ml-card-thumb-wrap";
         if (lora.preview_url && lora.preview_type) {
@@ -5301,17 +5594,17 @@ class MultiLoRALoader {
             const img = document.createElement("img");
             img.src = lora.preview_url;
             img.className = "ml-card-thumb";
+            img.loading = "lazy";
             img.onerror = () => {
               img.remove();
               const ph = document.createElement("div");
-              ph.style.cssText = "width:100%;height:120px;background:#333;display:flex;align-items:center;justify-content:center;font-size:32px;";
+              ph.style.cssText = "width:100%;height:120px;background:var(--ml-bg-0);display:flex;align-items:center;justify-content:center;font-size:32px;";
               ph.innerHTML = mlIcon("image");
               thumb.appendChild(ph);
             };
             thumb.appendChild(img);
           }
         } else {
-          // 没有预览：整块占位可点，点了选本地图片上传
           const uploader = document.createElement("div");
           uploader.className = "ml-thumb-upload";
           uploader.innerHTML = mlIcon("plus") + "<span>上传预览</span>";
@@ -5329,18 +5622,14 @@ class MultiLoRALoader {
                   this.saveToNode();
                   if (this.container) this.renderList();
                 }
-                this.renderGrid(main);
-              } else {
-                this.renderGrid(main);
               }
+              this.renderGrid(main);
             });
           };
           thumb.appendChild(uploader);
         }
-        // 详情改成右键菜单里打开（单击保持原来的"选中"行为）
         card.appendChild(thumb);
 
-        // 信息
         const info = document.createElement("div");
         info.className = "ml-card-info";
         const nameEl = document.createElement("div");
@@ -5358,7 +5647,6 @@ class MultiLoRALoader {
         }
         card.appendChild(info);
 
-        // 右键菜单（换图 / C 站下载 / 改名 / 移动位置）
         card.oncontextmenu = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -5387,18 +5675,256 @@ class MultiLoRALoader {
         grid.appendChild(card);
       });
     } catch (e) {
+      console.error("Failed to render grid cards:", e);
+    }
+  }
+
+  // 渲染画廊（概念 B）：右侧缩略图轨 + 左侧大图舞台
+  renderGallery(main) {
+    try {
+      const stage = main.querySelector(".ml-stage");
+      const strip = main.querySelector(".ml-strip");
+      if (!stage || !strip) return;
+      stage.innerHTML = "";
+      strip.innerHTML = "";
+
+      let filtered = this.state.allLoras;
+
+      // 按分类过滤
+      if (this.state.activeCategory) {
+        filtered = filtered.filter(l => parseCategories(l.name).top === this.state.activeCategory);
+      }
+      if (this.state.activeSubCategory) {
+        filtered = filtered.filter(l => parseCategories(l.name).sub === this.state.activeSubCategory);
+      }
+
+      // 按搜索过滤
+      if (this.state.searchQuery) {
+        const q = this.state.searchQuery.toLowerCase();
+        filtered = filtered.filter(l => l.name.toLowerCase().includes(q));
+      }
+
+      // 焦点回退：不在过滤结果里就落到第一条
+      if (!filtered.find(l => l.name === this.state.focusedLora)) {
+        this.state.focusedLora = filtered.length ? filtered[0].name : null;
+      }
+      const focused = filtered.find(l => l.name === this.state.focusedLora) || null;
+
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "ml-hero-empty";
+        empty.innerHTML = mlIcon("image") + "<span>没有匹配的 LoRA</span>";
+        stage.appendChild(empty);
+        const se = document.createElement("div");
+        se.className = "ml-strip-empty";
+        se.textContent = "空";
+        strip.appendChild(se);
+        return;
+      }
+
+      // ---- 右轨：缩略图列表 ----
+      filtered.forEach(lora => {
+        const item = document.createElement("div");
+        const isSel = this.state.tempSelected.find(s => s.name === lora.name);
+        item.className = "ml-strip-item"
+          + (isSel ? " selected" : "")
+          + (lora.name === this.state.focusedLora ? " focused" : "");
+        item.dataset.name = lora.name;
+        item.title = lora.name;
+        if (lora.preview_url && lora.preview_type) {
+          if (lora.preview_type === "video") {
+            const video = document.createElement("video");
+            video.src = lora.preview_url;
+            video.muted = true;
+            video.loop = true;
+            video.playsInline = true;
+            item.appendChild(video);
+          } else {
+            const img = document.createElement("img");
+            img.src = lora.preview_url;
+            img.loading = "lazy";
+            img.onerror = () => { img.remove(); };
+            item.appendChild(img);
+          }
+        }
+        if (isSel) {
+          const chk = document.createElement("div");
+          chk.className = "ml-strip-check";
+          chk.textContent = "✓";
+          item.appendChild(chk);
+        }
+        item.onclick = () => {
+          this.state.focusedLora = lora.name;
+          this.renderGrid(main);
+        };
+        item.oncontextmenu = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.showCardMenu(ev, lora, main);
+        };
+        strip.appendChild(item);
+      });
+
+      if (!focused) return;
+
+      // ---- 左舞台：大图 ----
+      const hero = document.createElement("div");
+      hero.className = "ml-hero";
+      if (focused.preview_url && focused.preview_type) {
+        if (focused.preview_type === "video") {
+          const video = document.createElement("video");
+          video.src = focused.preview_url;
+          video.muted = true;
+          video.loop = true;
+          video.playsInline = true;
+          video.autoplay = true;
+          hero.appendChild(video);
+        } else {
+          const img = document.createElement("img");
+          img.src = focused.preview_url;
+          img.onerror = () => {
+            img.remove();
+            const ph = document.createElement("div");
+            ph.className = "ml-hero-empty";
+            ph.innerHTML = mlIcon("image") + "<span>预览图加载失败</span>";
+            hero.appendChild(ph);
+          };
+          hero.appendChild(img);
+        }
+      } else {
+        // 没预览：占位可点上传（同旧卡片行为）
+        const uploader = document.createElement("div");
+        uploader.className = "ml-thumb-upload";
+        uploader.style.cssText = "width:160px;height:160px;";
+        uploader.innerHTML = mlIcon("plus") + "<span>上传预览</span>";
+        uploader.title = "点击选择本地图片作为预览图";
+        uploader.onclick = () => {
+          this.pickLocalFile("image/*,video/mp4,video/webm", async (file) => {
+            uploader.innerHTML = mlIcon("refresh") + "<span>上传中…</span>";
+            const ok = await this.uploadPreview(focused, file);
+            if (ok) {
+              const picked = this.state.tempSelected.find(x => x.name === focused.name);
+              if (picked) {
+                picked.preview_url = focused.preview_url;
+                picked.preview_type = focused.preview_type;
+                this.saveToNode();
+                if (this.container) this.renderList();
+              }
+            }
+            this.renderGrid(main);
+          });
+        };
+        const empty = document.createElement("div");
+        empty.className = "ml-hero-empty";
+        empty.appendChild(uploader);
+        const hint = document.createElement("span");
+        hint.textContent = "还没有预览图，点上面补一张";
+        empty.appendChild(hint);
+        hero.appendChild(empty);
+      }
+      const nameEl = document.createElement("div");
+      nameEl.className = "ml-hero-name";
+      nameEl.textContent = focused.name;
+      hero.appendChild(nameEl);
+      stage.appendChild(hero);
+
+      // ---- 左舞台：触发词 + 操作 ----
+      const info = document.createElement("div");
+      info.className = "ml-hero-info";
+
+      if (focused.triggers && focused.triggers.length > 0) {
+        const chips = document.createElement("div");
+        chips.className = "ml-hero-triggers";
+        focused.triggers.forEach(w => {
+          const chip = document.createElement("span");
+          chip.className = "ml-trig-chip";
+          chip.textContent = w;
+          chips.appendChild(chip);
+        });
+        info.appendChild(chips);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "ml-hero-actions";
+      const idx = this.state.tempSelected.findIndex(s => s.name === focused.name);
+      if (idx >= 0) {
+        // 已入栈：权重滑块 + 数值（双击回 1.00）+ 移除
+        const entry = this.state.tempSelected[idx];
+        const wrap = document.createElement("div");
+        wrap.className = "ml-hero-weight";
+        const label = document.createElement("span");
+        label.className = "ml-hero-weight-label";
+        label.textContent = "权重";
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.min = "-20";
+        slider.max = "20";
+        slider.step = "0.05";
+        slider.value = String(entry.weight);
+        const val = document.createElement("span");
+        val.className = "ml-hero-weight-val";
+        val.textContent = Number(entry.weight).toFixed(2);
+        val.title = "双击回 1.00";
+        val.ondblclick = () => {
+          entry.weight = 1.0;
+          slider.value = "1";
+          val.textContent = "1.00";
+        };
+        slider.oninput = () => {
+          entry.weight = parseFloat(slider.value);
+          val.textContent = entry.weight.toFixed(2);
+        };
+        wrap.appendChild(label);
+        wrap.appendChild(slider);
+        wrap.appendChild(val);
+        actions.appendChild(wrap);
+
+        const rm = document.createElement("button");
+        rm.className = "ml-hero-add in-stack";
+        rm.innerHTML = mlIcon("close") + "<span>移出</span>";
+        rm.onclick = () => {
+          this.state.tempSelected.splice(idx, 1);
+          this.renderGrid(main);
+        };
+        actions.appendChild(rm);
+      } else {
+        const add = document.createElement("button");
+        add.className = "ml-hero-add";
+        add.innerHTML = mlIcon("plus") + "<span>加入叠加</span>";
+        add.onclick = () => {
+          this.state.tempSelected.push({
+            name: focused.name,
+            abs_path: focused.abs_path || "",
+            weight: 1.0,
+            weight_clip: 1.0,
+            enabled: true,
+            triggers: focused.triggers || [],
+            preview_url: focused.preview_url,
+            preview_type: focused.preview_type
+          });
+          this.renderGrid(main);
+        };
+        actions.appendChild(add);
+      }
+      info.appendChild(actions);
+      stage.appendChild(info);
+    } catch (e) {
       console.error("Failed to render grid:", e);
     }
   }
 
   // 显示预设菜单
-  showPresetsMenu(footer) {
+  async showPresetsMenu(footer) {
     try {
       const existing = footer.querySelector(".ml-presets-menu");
       if (existing) {
         existing.remove();
         return;
       }
+
+      // 打开先重拉（2026-12-13 修）：state.presets 只在节点初始化和存预设后更新，
+      // 外部改过 lora_presets.json 时旧账会留在菜单里，直到刷新网页才对
+      await this.loadPresets();
 
       const menu = document.createElement("div");
       menu.className = "ml-presets-menu";

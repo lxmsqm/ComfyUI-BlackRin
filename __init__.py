@@ -110,3 +110,13 @@ from .grimoire.nodes import (  # noqa: E402
 )
 NODE_CLASS_MAPPINGS.update(_GRIMOIRE_NODE_MAPPINGS)
 NODE_DISPLAY_NAME_MAPPINGS.update(_GRIMOIRE_NODE_NAMES)
+
+# H3 24fps 补帧修复（取真帧 / 只换重复帧 / 帧差报告）
+# 源出社区分享包 ComfyUI-StrideImage（MIT），原样并入以少挂一个第三方包；
+# 节点注册名与显示名保持原版，旧工作流 json 可直接加载。
+from .h3_reframe import (  # noqa: E402
+    NODE_CLASS_MAPPINGS as _REFRAME_NODE_MAPPINGS,
+    NODE_DISPLAY_NAME_MAPPINGS as _REFRAME_NODE_NAMES,
+)
+NODE_CLASS_MAPPINGS.update(_REFRAME_NODE_MAPPINGS)
+NODE_DISPLAY_NAME_MAPPINGS.update(_REFRAME_NODE_NAMES)

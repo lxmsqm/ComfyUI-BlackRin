@@ -238,9 +238,11 @@ function injectStyles() {
       justify-content: center;
     }
     .ml-panel {
-      width: 90%;
-      max-width: 1000px;
-      height: 85vh;
+      /* 整块 16:9（2026-12-13 主人定）：宽度封顶 1280，且保证算出来的
+         高度不超过视口（宽度按 16:9 反推收） */
+      width: min(1280px, 92vw, (100vh - 48px) * 16 / 9);
+      aspect-ratio: 16 / 9;
+      height: auto;
       background: var(--ml-bg-0);
       border-radius: 12px;
       box-shadow: 0 10px 40px rgba(0,0,0,0.5);
@@ -3954,8 +3956,18 @@ class MultiLoRALoader {
 
     const dirSelect = document.createElement("select");
     dirSelect.className = "ml-mini-input ml-mini-select";
-    dirSelect.style.display = "none";
-    box.appendChild(dirSelect);
+    dirSelect.title = "下载到哪个 LoRA 子目录";
+    // 目录行：已有目录下拉 + 可手输新子目录（输入后自动创建，抄 Lora Manager 的用法）
+    const dirRow = document.createElement("div");
+    dirRow.className = "ml-mini-inline";
+    dirRow.style.display = "none";
+    const newDirInput = document.createElement("input");
+    newDirInput.className = "ml-mini-input";
+    newDirInput.placeholder = "或新建子目录名（如 Anima/新角色）";
+    newDirInput.title = "留空 → 下载到上面选中的目录；填了 → 在这个名字下新建子目录（不存在会自动创建，可写多级如 A/B）";
+    dirRow.appendChild(dirSelect);
+    dirRow.appendChild(newDirInput);
+    box.appendChild(dirRow);
 
     const progress = document.createElement("div");
     progress.className = "ml-progress";
@@ -4027,7 +4039,7 @@ class MultiLoRALoader {
         });
         if (data.selected_version) versionSelect.value = String(data.selected_version);
         versionSelect.style.display = "";
-        dirSelect.style.display = "";
+        dirRow.style.display = "";
         progress.style.display = "";
         bar.style.width = "0%";
         startBtn.disabled = false;
@@ -4044,10 +4056,18 @@ class MultiLoRALoader {
       bar.style.width = "0%";
       bar.textContent = "0%";
       try {
+        // 目标目录 = 选中的目录 + （可选的）新子目录
+        const sub = newDirInput.value.trim().replace(/^[\\/]+|[\\/]+$/g, "");
+        if (sub.split(/[\\/]+/).some(part => part === ".." || part === ".")) {
+          this.toast("子目录名不能包含 . 或 ..", "err");
+          startBtn.disabled = false; parseBtn.disabled = false; return;
+        }
+        const targetDir = sub ? `${dirSelect.value.replace(/[\\/]+$/, "")}/${sub}` : dirSelect.value;
+        newDirInput.title = "下载目标：" + targetDir;
         const res = await fetch(`${API_BASE}/civitai_download`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ version_id: Number(versionSelect.value), target_dir: dirSelect.value })
+          body: JSON.stringify({ version_id: Number(versionSelect.value), target_dir: targetDir })
         });
         const data = await res.json();
         if (!data.ok) { this.toast(data.error || "下载失败", "err"); startBtn.disabled = false; parseBtn.disabled = false; return; }

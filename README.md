@@ -205,3 +205,17 @@ python vae_conv_patch.py revert --comfy <ComfyUI 目录>   # 还原官方原版
 - 原生训练分辨率 512：输出超过 512 必须 `tile_size=512`（超了画质会塌），超过 1024 再设 `vae_tile_size=1024`。
 - AMD/ROCm 实测（RX 9070 XT，tile 512 / vae_tile 1024）：512→1024 约 6 s，→2048 约 22 s，→4096 约 56 s。
 - RGBA 输入：alpha 不参与模型推理，按双三次插值放大后拼回；要严格保半透明请先 Split Alpha。
+
+---
+
+## 风格样例图（魔导书「风格」源，2026-12-17 起外置）
+
+3945 张样例缩略图（78.5 MB）已从本仓库移出，放公开图库：[lxmsqm/style-examples](https://github.com/lxmsqm/style-examples)。
+
+- `grimoire/data/styles.json` 的 `i` 存相对路径（如 `styles/moodboard/Ethereal%20Kawaii%20Whimsy.webp`）
+- 后端 `grimoire/server.py` 按本地有无缓存拼地址：
+  - 本地有 `grimoire/thumbs/<相对路径>` → `/blackrin/grimoire/local_thumb?p=...`
+  - 没有 → `https://raw.githubusercontent.com/lxmsqm/style-examples/main/<相对路径>`
+- 魔导书面板工具栏的 **「加载到本地」** 按钮：一键把缺的图下回 `grimoire/thumbs/`（16 并发，按钮显示 `下载中 n/3945…`，下完变 `已本地化 ✓`），之后断网也能看图
+- 接口：`GET /blackrin/grimoire/thumbs_local_status`、`POST /blackrin/grimoire/thumbs_local_start`
+- `grimoire/thumbs/` 已在 `.gitignore`（本地缓存目录，不入库）

@@ -20,3 +20,7 @@ multilora/user_data/
 
 # 补丁运行期状态日志（每次启动追加，不入库）
 _patch_state.log
+
+# 风格样例图（2026-12-17 起移出仓库 → GitHub 图库 lxmsqm/style-examples）
+# 本地 grimoire/thumbs/ 仍是「加载到本地」的缓存目录，不入库
+grimoire/thumbs/

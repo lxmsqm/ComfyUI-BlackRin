@@ -45,6 +45,7 @@ const ICONS = {
     bookmark: '<path d="M6 3.5h12a1 1 0 011 1V21l-7-4-7 4V4.5a1 1 0 011-1z"/>',
     palette: '<path d="M12 3a9 9 0 100 18h1.2a2.2 2.2 0 002.2-2.2 2 2 0 012-2h1.3A2.3 2.3 0 0021 14.5 9 9 0 0012 3z"/><circle cx="7.6" cy="11.4" r="1.05"/><circle cx="11.2" cy="7.6" r="1.05"/><circle cx="15.6" cy="9.2" r="1.05"/>',
     shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+    download: '<path d="M12 4v11"/><polyline points="7.5 10.5 12 15 16.5 10.5"/><path d="M4.5 19.5h15"/>',
 };
 
 /** 图标 sprite：所有图标只定义一次，用 <use> 复用（50 张卡 × 3 按钮 = 150 次引用，别重复解析 path） */
@@ -793,6 +794,70 @@ async function refreshData() {
     }
 }
 
+/* ------------------------------------------- 风格样例图：本地缓存（thumbs） */
+
+const thumbsLocal = { status: null, timer: null };
+
+function renderThumbsLocal() {
+    const btn = dom?.localBtn;
+    if (!btn) return;
+    const label = btn.querySelector("span");
+    const st = thumbsLocal.status;
+    if (!label) return;
+    btn.classList.remove("on");
+    if (!st) { label.textContent = "加载到本地"; return; }
+    if (st.running) {
+        label.textContent = `下载中 ${st.done}/${st.total}…`;
+        btn.title = "正在把风格样例图下载到本地 grimoire/thumbs/";
+        return;
+    }
+    if (st.missing === 0) {
+        label.textContent = "已本地化 ✓";
+        btn.classList.add("on");
+        btn.title = `${st.total} 张风格样例图已在本地（grimoire/thumbs/），断网也能看`;
+        return;
+    }
+    label.textContent = st.have > 0 ? `加载到本地 ${st.have}/${st.total}` : "加载到本地";
+    btn.title = `把风格样例图（共 ${st.total} 张）下载缓存到本地 grimoire/thumbs/，之后断网也能看图`;
+}
+
+async function refreshThumbsLocal(showToast = false) {
+    try {
+        const data = await fetchJSON(`${ROUTE}/thumbs_local_status`);
+        if (!data?.ok) return;
+        const wasRunning = !!thumbsLocal.status?.running;
+        thumbsLocal.status = data;
+        renderThumbsLocal();
+        clearTimeout(thumbsLocal.timer);
+        if (data.running) {
+            thumbsLocal.timer = setTimeout(() => refreshThumbsLocal(), 800);
+        } else if (wasRunning) {
+            toast(data.fail ? `本地化完成，${data.fail} 张失败（再点一次可重试）` : "风格样例图已加载到本地");
+            refreshData();
+        } else if (showToast) {
+            toast(data.missing ? `还缺 ${data.missing} 张` : "已经全在本地了");
+        }
+    } catch (error) {
+        console.warn("[BlackRin 魔导书] 本地化状态获取失败", error);
+    }
+}
+
+async function startThumbsLocal() {
+    if (thumbsLocal.status?.running) return;
+    try {
+        const res = await fetchJSON(`${ROUTE}/thumbs_local_start`, { method: "POST" });
+        if (!res?.ok) { toast("启动失败"); return; }
+        thumbsLocal.status = { ...res };
+        if (!res.started && res.missing === 0) { renderThumbsLocal(); toast("已经全在本地了"); return; }
+        renderThumbsLocal();
+        clearTimeout(thumbsLocal.timer);
+        thumbsLocal.timer = setTimeout(() => refreshThumbsLocal(), 800);
+    } catch (error) {
+        console.warn("[BlackRin 魔导书] 本地化启动失败", error);
+        toast("启动失败");
+    }
+}
+
 /* ------------------------------------------------------------------ 组合 */
 
 function isStarred(item) {
@@ -1362,10 +1427,17 @@ function build() {
     });
     presetBtn.innerHTML = `${svgIcon("bookmark", 12)}<span>预设</span>`;
 
+    const localBtn = el("button", {
+        class: "bg-btn",
+        title: "把「风格」样例图下载缓存到本地 grimoire/thumbs/ —— 之后不联网也能看图",
+        onclick: event => { event.stopPropagation(); startThumbsLocal(); },
+    });
+    localBtn.innerHTML = `${svgIcon("download", 12)}<span>加载到本地</span>`;
+
     const randomHint = el("span", { class: "bg-rand-hint" });
     const total = el("span", { class: "bg-total" });
     const tools = el("div", { class: "bg-tools", style: { position: "relative" } },
-        search, randomHint, presetBtn, starOnly, total);
+        search, randomHint, presetBtn, starOnly, localBtn, total);
 
     const grid = el("div", { class: "bg-grid" });
 
@@ -1502,7 +1574,7 @@ function build() {
     dom = {
         overlay, dialog, themeBtn, body, sources: sourceRefs, catSide, catSearch, catList, search, starOnly, total,
         grid, prev, next, pageInput, pageInfo, hover: hoverBox,
-        randomHint, presetBtn, presetPop, presetList, presetNameInput, toast: toastEl,
+        randomHint, presetBtn, presetPop, presetList, presetNameInput, localBtn, toast: toastEl,
     };
     document.body.append(overlay);
     return dom;
@@ -1536,6 +1608,8 @@ function onKeydown(event) {
 
 function close() {
     const notify = state.onClose;
+    clearTimeout(thumbsLocal.timer);
+    thumbsLocal.status = null;
     cancelHoverPreview();
     window.removeEventListener("keydown", onKeydown, true);
     dom?.overlay?.remove();
@@ -1611,6 +1685,7 @@ export function openGrimoire(options = {}) {
     const starsReady = loadStars().then(() => renderCards());
     const catsReady = loadCategories().then(() => renderSide());
     refreshData();
+    refreshThumbsLocal();
     Promise.all([srcReady, pinsReady, starsReady, catsReady]).catch(error => console.warn("[BlackRin 魔导书] 初始化部分失败", error));
     return dom;
 }

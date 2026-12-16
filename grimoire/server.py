@@ -30,6 +30,8 @@ import logging
 import os
 import random
 import threading
+import time
+from urllib.parse import unquote
 
 try:
     import folder_paths
@@ -40,6 +42,13 @@ log = logging.getLogger("ComfyUI-BlackRin.grimoire")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(HERE, "data")
+
+# 风格样例图（grimoire/thumbs/）2026-12-17 起移出仓库，放 GitHub 公开图库：
+#   https://github.com/lxmsqm/style-examples
+# styles.json 里的 "i" 存相对路径（styles/...，已 percent-encoded）：
+# 本地有缓存 → /blackrin/grimoire/local_thumb；没有 → 拼这个 CDN 直链。
+# 面板工具栏「加载到本地」按钮会把缺的图下回 grimoire/thumbs/。
+THUMB_CDN = "https://raw.githubusercontent.com/lxmsqm/style-examples/main/"
 
 # filter: 前端是否显示分类下拉（画师库 category 全空，不显示）
 SOURCES = {
@@ -101,7 +110,7 @@ def _public(item: dict) -> dict:
         "post_count": item.get("p") or 0,
         "fav_count": item.get("f") or 0,
         "score": item.get("s"),
-        "image_url": item.get("i") or "",
+        "image_url": _style_image_url(item),
         "preview_url": item.get("v") or "",
         "keywords": item.get("kw") or "",
         "tags_list": item.get("tl") or [],
@@ -170,6 +179,100 @@ def pins_path() -> str:
 
 # 本插件自己的缩略图库（把外部插件的图搬进来后就不再依赖它们）
 THUMB_ROOT = os.path.join(HERE, "thumbs")
+
+
+def _style_rel(item: dict) -> str:
+    """styles 条目的本地相对图路径（styles/...）；外链 / 绝对路径返回 ""。"""
+    raw = (item.get("i") or "").strip()
+    if not raw or raw.startswith(("http://", "https://", "/")) or "//" in raw:
+        return ""  # 含 2026-12-17 发现的 1 条坏数据（编码过的外链被塞进 p=）
+    return raw
+
+
+def _style_image_url(item: dict) -> str:
+    """styles 图的最终地址：本地有缓存走 local_thumb，否则走 GitHub 图库直链。"""
+    rel = _style_rel(item)
+    if not rel:
+        return item.get("i") or ""
+    if os.path.isfile(os.path.join(THUMB_ROOT, unquote(rel))):
+        return "/blackrin/grimoire/local_thumb?p=" + rel
+    return THUMB_CDN + rel
+
+
+# 本地缓存下载状态（单工：同一时间只跑一个下载线程）
+_CACHE_LOCK = threading.Lock()
+_CACHE_STATE = {"running": False, "total": 0, "done": 0, "fail": 0, "error": "",
+                "started_at": 0.0, "finished_at": 0.0}
+
+
+def _thumbs_local_stats() -> dict:
+    total = have = 0
+    for it in _load("styles"):
+        rel = _style_rel(it)
+        if not rel:
+            continue  # 坏数据（无本地图路径）不纳入统计
+        total += 1
+        if os.path.isfile(os.path.join(THUMB_ROOT, unquote(rel))):
+            have += 1
+    return {"total": total, "have": have, "missing": total - have}
+
+
+def _thumbs_missing() -> list:
+    out = []
+    for it in _load("styles"):
+        rel = _style_rel(it)
+        if rel and not os.path.isfile(os.path.join(THUMB_ROOT, unquote(rel))):
+            out.append(rel)
+    return out
+
+
+def _thumbs_download(missing: list) -> None:
+    """后台线程：把缺的风格样例图从 GitHub 图库下到 grimoire/thumbs/。"""
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    def fetch(rel):
+        dst = os.path.join(THUMB_ROOT, unquote(rel))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        tmp = dst + ".part"
+        last = ""
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(THUMB_CDN + rel,
+                                             headers={"User-Agent": "BlackRin-grimoire-cache"})
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    data = resp.read()
+                if not data:
+                    raise ValueError("空响应")
+                with open(tmp, "wb") as f:
+                    f.write(data)
+                os.replace(tmp, dst)
+                return ""
+            except Exception as exc:  # noqa: BLE001
+                last = str(exc)
+                time.sleep(0.4 * (attempt + 1))
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return last
+
+    try:
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            for err in pool.map(fetch, missing):
+                with _CACHE_LOCK:
+                    _CACHE_STATE["done"] += 1
+                    if err:
+                        _CACHE_STATE["fail"] += 1
+    except Exception as exc:  # noqa: BLE001
+        with _CACHE_LOCK:
+            _CACHE_STATE["error"] = str(exc)
+    finally:
+        with _CACHE_LOCK:
+            _CACHE_STATE["running"] = False
+            _CACHE_STATE["finished_at"] = time.time()
+        log.info("风格样例图本地缓存结束：done=%s fail=%s",
+                 _CACHE_STATE["done"], _CACHE_STATE["fail"])
 
 # 风格样例图所在目录（双系统各一份路径，存在哪个用哪个）
 STYLE_DIRS = [
@@ -507,7 +610,7 @@ def _register() -> bool:
                     "name_cn": (item or {}).get("cn") or name,
                     "category": (item or {}).get("c") or "",
                     "category_cn": (item or {}).get("cc") or (item or {}).get("c") or "",
-                    "image_url": (item or {}).get("i") or "",
+                    "image_url": _style_image_url(item or {}),
                     "source": key,
                 })
             enriched[key] = out_rows
@@ -580,10 +683,39 @@ def _register() -> bool:
             return web.json_response({"ok": False, "error": str(exc)})
         return web.json_response({"ok": True, "count": len(clean)})
 
+    async def grimoire_thumbs_local_status(request):
+        stats = _thumbs_local_stats()
+        with _CACHE_LOCK:
+            state = dict(_CACHE_STATE)
+        return web.json_response({
+            "ok": True, **stats,
+            "running": state["running"], "done": state["done"],
+            "fail": state["fail"], "error": state["error"],
+        })
+
+    async def grimoire_thumbs_local_start(request):
+        """启动把缺的风格样例图下到本地（grimoire/thumbs/）的后台线程。"""
+        stats = _thumbs_local_stats()
+        with _CACHE_LOCK:
+            if _CACHE_STATE["running"]:
+                return web.json_response({"ok": True, "started": False, "running": True, **stats})
+            missing = _thumbs_missing()
+            if not missing:
+                return web.json_response({"ok": True, "started": False, "running": False, **stats})
+            _CACHE_STATE.update({
+                "running": True, "total": len(missing), "done": 0, "fail": 0,
+                "error": "", "started_at": time.time(), "finished_at": 0.0,
+            })
+            threading.Thread(target=_thumbs_download, args=(missing,), daemon=True,
+                             name="blackrin-thumbs-cache").start()
+        return web.json_response({"ok": True, "started": True, "running": True, **stats})
+
     routes.get("/blackrin/grimoire/sources")(grimoire_sources)
     routes.get("/blackrin/grimoire/data")(grimoire_data)
     routes.get("/blackrin/grimoire/categories")(grimoire_categories)
     routes.get("/blackrin/grimoire/local_thumb")(grimoire_local_thumb)
+    routes.get("/blackrin/grimoire/thumbs_local_status")(grimoire_thumbs_local_status)
+    routes.post("/blackrin/grimoire/thumbs_local_start")(grimoire_thumbs_local_start)
     routes.get("/blackrin/grimoire/style_thumb")(grimoire_style_thumb)
     routes.get("/blackrin/grimoire/presets")(grimoire_presets_get)
     routes.post("/blackrin/grimoire/presets")(grimoire_presets_save)

@@ -1237,12 +1237,6 @@ class BlackRin_MiniMaxH3Adapter(io.ComfyNode):
                     tooltip="多段模式下每段的 [接续引导帧数, 期望导出帧数]（列表）；"
                             "单段模式为 0。接 ✨ BlackRin 多段采样。",
                 ),
-                io.Conditioning.Output(
-                    "upscale_positive",
-                    display_name="二采条件",
-                    tooltip="多段模式下供二采放大链使用的单份条件"
-                            "（取第 1 段：参考图各段一致）。",
-                ),
             ],
         )
 
@@ -1260,7 +1254,6 @@ class BlackRin_MiniMaxH3Adapter(io.ComfyNode):
                 integration.get("upscale_width"), integration.get("upscale_height"),
                 integration.get("total_frames"),
                 integration.get("trims"),
-                integration.get("upscale_positive"),
             )
         first_width = int(integration.get("width") or 0)
         first_height = int(integration.get("height") or 0)
@@ -1272,7 +1265,6 @@ class BlackRin_MiniMaxH3Adapter(io.ComfyNode):
             int(integration.get("upscale_height") or first_height),
             int(integration.get("length") or 0),
             0,
-            integration["positive"],
         )
 
 

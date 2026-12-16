@@ -157,6 +157,15 @@ def _upscale_video(video, width, height, model_name, align, device, precision,
     return out
 
 
+def _single_conditioning(cond):
+    """多段模式：Adapter 的 positive 是「每段一份」的列表（list of list），
+    二采只要单份（=旧 二采条件口的值：取第 1 段）。
+    单段：正常 CONDITIONING = [[tensor, dict], ...] -> 原样返回。"""
+    if cond and isinstance(cond[0], (list, tuple)) and cond[0] and isinstance(cond[0][0], (list, tuple)):
+        return cond[0]
+    return cond
+
+
 class BlackRin_H3SecondPass(io.ComfyNode):
     """✨ BlackRin H3 二采一体化 — 91 放大 + 103 分段采样，chunk 同频对齐。"""
 
@@ -247,6 +256,7 @@ class BlackRin_H3SecondPass(io.ComfyNode):
                         cfg, seam_polish, color_match,
                         cl, ov, anchor_strength, motion_n, identity_n,
                         split=True):
+        conditioning = _single_conditioning(conditioning)
         samples = latent["samples"]
         if not is_h3_av_latent(samples):
             raise ValueError("期望 MiniMax H3 AV latent (嵌套 video+audio)")

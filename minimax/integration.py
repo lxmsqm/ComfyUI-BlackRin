@@ -7,7 +7,7 @@ diffusion model remains an external input in the downstream sampler.
 from __future__ import annotations
 
 import os
-import dataclasses
+import dataclasses  # noqa: F401
 import json
 import logging
 import re
@@ -692,13 +692,6 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                 io.String.Input("gh_state_json", default="", optional=True, extra_dict={"hidden": True}),
                 # Keep new inputs after every legacy widget so old workflow
                 # widget-value positions remain unchanged.
-                io.String.Input(
-                    "prompt_override",
-                    display_name="Prompt",
-                    optional=True,
-                    force_input=True,
-                    tooltip="Optional upstream prompt; overrides the local prompt editor when connected",
-                ),
                 # Second-stage (upscale) sizing. Aspect always follows the first
                 # stage so the two stay locked together; only the target budget
                 # is a choice. Emitted as plain numbers, since the upscale node
@@ -733,7 +726,7 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                 ref_video_1, ref_video_2, ref_video_3, ref_audio_1, ref_audio_2, ref_audio_3,
                 task_type, audio_mode, audio_denoise_strength,
                 drive_audio_ordinal, ref_image_scale, ref_image_size,
-                gh_state_json="", prompt_override=None,
+                gh_state_json="",
                 upscale_megapixels=1.0, segments_json="", unet_name=""):
         # ComfyUI can replay an older hidden-widget snapshot as the literal
         # string "(none)". T8 treats this control as an int, with 0 disabling
@@ -754,8 +747,6 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
         main_mode, prompt, media_values = _restore_ui_state(
             gh_state_json, main_mode, prompt, media_values
         )
-        if prompt_override is not None:
-            prompt = str(prompt_override)
         trigger_words = ""
         if gh_state_json:
             # 触发词由前端排队前烤进 gh_state_json（Toggle → 状态），不走执行
@@ -1340,56 +1331,3 @@ class BlackRin_MultiSegmentSampler(io.ComfyNode):
             model=model, sigmas=sigmas, seed=seed, sampler_obj=sampler,
         )
         return io.NodeOutput(latents_out, "\n".join(reports))
-
-class BlackRin_H3Migration(BlackRin_MiniMaxH3Integration):
-    """迁移一体化：人物/动作迁移专用入口（等价一体化 + 比例提示）。
-
-    宽高比下拉照常生效；默认值在界面上直接显示为「按视频宽高比」，
-    选它就会按第一个视觉素材（Ref2VA 下视频优先于图片）的原始宽高比
-    计算画布，避免超宽素材被硬塞竖屏后人物两侧被裁、动作对不上。
-    选其它比例时只写一条日志提醒，不拦截——需要出竖屏/方形版本时照样能用。
-
-    刻意用子类而不是复制一份代码：只覆盖 execute 的 aspect 这一个入参，
-    其余（多段时间条、参考素材、音频模式、二采尺寸……）全部走父类，
-    父类以后升级这里自动跟着变，不会出现两份代码各改各的。
-    """
-
-    NODE_ID = "BlackRin_H3Migration"
-    NODE_TITLE = "✨ 迁移一体化"
-
-    @classmethod
-    def define_schema(cls):
-        # 父类 schema 的 node_id 是 BlackRin_MiniMaxH3Integration，直接继承会让
-        # 两个节点抢同一个 id；io.Schema 是 dataclass，replace 一份只换 id 和标题，
-        # inputs/outputs 原样复用（控件、默认值、隐藏位全部跟父类保持一致）。
-        base = super().define_schema()
-        return dataclasses.replace(
-            base,
-            node_id=cls.NODE_ID,
-            display_name=cls.NODE_TITLE,
-            description="迁移一体化：默认「按视频宽高比」跟随上传视频，比例下拉照常可用。",
-        )
-
-    @classmethod
-    def execute(cls, main_mode, aspect, megapixels, duration_seconds, clip_name, video_vae_name, audio_vae_name,
-                prompt, first_frame, last_frame, hybrid_audio, ref_image_1, ref_image_2, ref_image_3,
-                ref_image_4, ref_image_5, ref_image_6, ref_image_7, ref_image_8, ref_image_9,
-                ref_video_1, ref_video_2, ref_video_3, ref_audio_1, ref_audio_2, ref_audio_3,
-                task_type, audio_mode, audio_denoise_strength,
-                drive_audio_ordinal, ref_image_scale, ref_image_size,
-                gh_state_json="", prompt_override=None,
-                upscale_megapixels=1.0, segments_json="", unet_name=""):
-        if aspect not in (None, "", "adaptive"):
-            logging.info(
-                "BlackRin 迁移一体化：使用手动宽高比 %s；参考视频比例不同时画面会被裁切，"
-                "建议选「按视频宽高比」让比例跟随素材。", aspect
-            )
-        return super().execute(
-            main_mode, aspect, megapixels, duration_seconds, clip_name, video_vae_name, audio_vae_name,
-            prompt, first_frame, last_frame, hybrid_audio, ref_image_1, ref_image_2, ref_image_3,
-            ref_image_4, ref_image_5, ref_image_6, ref_image_7, ref_image_8, ref_image_9,
-            ref_video_1, ref_video_2, ref_video_3, ref_audio_1, ref_audio_2, ref_audio_3,
-            task_type, audio_mode, audio_denoise_strength,
-            drive_audio_ordinal, ref_image_scale, ref_image_size,
-            gh_state_json, prompt_override, upscale_megapixels, segments_json, unet_name,
-        )

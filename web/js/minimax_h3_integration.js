@@ -6,24 +6,21 @@ const OPTIMIZER_DONE_SOUND_URL = new URL("../audio/done.mp3", import.meta.url).h
 const NODE = "BlackRin_MiniMaxH3Integration";
 // 图片一体化也并入本文件：三个节点共用同一套面板，靠 isImageNode() 分流差异
 const NODE_IMAGE = "BlackRin_H3ImageIntegration";
-// 迁移一体化：同一套面板与时间条，只是后端把宽高比锁死为跟随参考视频
-const NODE_MIGRATION = "BlackRin_H3Migration";
-const PANEL_NODES = [NODE, NODE_MIGRATION, NODE_IMAGE];
+const PANEL_NODES = [NODE, NODE_IMAGE];
 const isPanelNode = name => PANEL_NODES.includes(name);
 /** 图片一体化：单一提示词、无时间条/分段/音频，槽位是纯 ref_image_1..16 */
 const isImageNode = node => node?.comfyClass === NODE_IMAGE;
 const RH_NODE_IDS = [
     NODE,
-    NODE_MIGRATION,
     NODE_IMAGE,
     "BlackRin_MiniMaxH3Adapter",
     "BlackRin_H3ImageAdapter",
 ];
 const OPTIMIZER_ROUTE = "/blackrin/minimax-h3/prompt-optimizer";
-const WIDTH = 500;
+const WIDTH = 880; /* W4 横版：左素材栏 45%（302–560px 夹取）+ 右写作区 */
 // 面板宽度可调：默认 500，拖节点右边缘改变，存进工作流状态
 const clampWidth = value => Math.max(380, Math.min(1400, Math.round(Number(value) || WIDTH)));
-const INITIAL_NODE_HEIGHT = Math.round(WIDTH * 2 * 0.9);
+const INITIAL_NODE_HEIGHT = 640; /* W4 横版固定初始高度；旧公式 WIDTH*2*0.9 已不适用 */
 const MAX_RESTORED_NODE_HEIGHT = INITIAL_NODE_HEIGHT * 1.5;
 const MIN_NODE_HEIGHT = 0;
 const ASPECTS = {
@@ -188,6 +185,20 @@ const DOM_TRANSLATIONS = {
     "First/last frames / Text-to-video": "首尾帧 / 文生视频",
     "All-purpose reference": "全能参考",
     "Prompt:\nClick an uploaded asset to insert its tag, e.g. <picture 1>, <video 1>, or <audio 2>;\nDouble-click a video to insert its audio tag; mute a video at the top-right to exclude its audio from references": "提示词：\n单击已上传的素材插入标签，如：<picture 1>、<video 1>、<audio 2>；\n双击缩略图可更换该素材；右键视频缩略图插入视频中的音频标签；视频右上角静音后音频将不传入参考",
+    "Media": "素材",
+    "Size": "尺寸",
+    "Models": "模型",
+    "Model selection": "模型选择",
+    "Aspect ratio": "宽高比",
+    "First-stage megapixels": "一采百万像素",
+    "Megapixels": "百万像素",
+    "Ref short edge": "参考图短边",
+    "Image VAE": "图像 VAE",
+    "Main model": "主模型",
+    "Text encoder": "文本编码器",
+    "Video VAE": "视频 VAE",
+    "Audio VAE": "音频 VAE",
+    "Grp": "组",
     "Advanced options": "高级选项",
     "Audio mode": "音频模式",
     "Audio denoise strength": "音频去噪强度",
@@ -383,6 +394,8 @@ function drawAspectDisplayOverlay(node, ctx) {
     if (!isChineseLocale()) return;
     const control = widget(node, "aspect");
     if (!control || control.value !== "adaptive" || control === node.__ghH3ActiveWidget) return;
+    // W4：宽高比控件已折进左栏并隐藏，画布上不再画「按视频宽高比」覆盖层
+    if (control.hidden) return;
     const y = Number(control.y);
     const height = Number(control.height) || 30;
     const width = Number(node.size?.[0]) || 0;
@@ -516,16 +529,15 @@ function createPanel(node) {
     // retained after the node returned to 500px, leaving the panel compressed
     // until a browser refresh or node rebuild.
     // 宽度跟随节点实际宽度（拖右边缘可调），不再钉死 476
-    const root = make("div", { position: "relative", width: "100%", boxSizing: "border-box", color: "#d7e3ef", fontFamily: "Arial,sans-serif", fontSize: "12px", userSelect: "none", padding: "3px 0 2px", overflow: "visible" });
+    const root = make("div", { position: "relative", width: "100%", boxSizing: "border-box", color: "#d7e3ef", fontFamily: "Arial,sans-serif", fontSize: "12px", userSelect: "none", padding: "3px 0 2px", overflow: "visible", background: "#1d2731" });
     Object.assign(root.style, {
         display: "grid",
-        // 显式行分配（各区块同时设 gridRow，勿靠 auto 推断）：
-        // 尺寸行(1) / 提示词组时间条(2) / 模式切换(3) / 媒体框(4) /
-        // 提示词编辑器(5, 1fr 弹性)。顶层区块增减必须同步本模板和 gridRow。
-        gridTemplateRows: "auto auto auto auto minmax(0, 1fr)",
-        // 隐式列是 auto(=max-content)：组数一多，时间条会把列撑到节点外面。
-        // 钉成 minmax(0,1fr) 才能让子块换行/收缩在面板宽度内。
-        gridTemplateColumns: "minmax(0, 1fr)",
+        // 显式分配（W4 两栏）：左素材栏随节点宽度 45%（夹在 302–560px——
+        // 用户主要靠它预览素材，越宽卡片越大），右写作区吃掉剩余宽度。
+        // 单行 minmax(0,1fr)：左右两栏各自内部纵向 flex，行高不互相挤。
+        // 窄节点（<790px）由 syncDomWidgetWidth 挂 .ghh3-narrow 切成上下堆叠。
+        gridTemplateRows: "minmax(0, 1fr)",
+        gridTemplateColumns: "clamp(302px, 45%, 560px) minmax(0, 1fr)",
         alignItems: "stretch",
         height: "100%",
         minHeight: "0",
@@ -536,7 +548,7 @@ function createPanel(node) {
       .ghh3-modes{display:grid;grid-template-columns:1fr 1fr;border:1px solid #2d4255;border-radius:9px;overflow:hidden;margin:3px 0 6px}
       .ghh3-mode{height:30px;border:0;background:#14202c;color:#d9e5ef;font-size:13px;cursor:pointer}.ghh3-mode.active{background:#0aa4d6;color:#06131b;font-weight:600}
       .ghh3-box{border:1px solid #334a5d;border-radius:8px;padding:7px;margin:0 0 6px;background:#111c27}.ghh3-title{font-size:12px;color:#edf5fb;margin-bottom:3px}.ghh3-hint{font-size:10px;color:#8697a7;line-height:1.3}.ghh3-hint.ghh3-warn{color:#e0715a}
-      .ghh3-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.ghh3-drop{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#08b4ed;cursor:pointer;border:1px dashed #2c5368;border-radius:6px;background:#101b26;padding:4px;box-sizing:border-box}.ghh3-drop:hover{border-color:#0aa4d6;background:#142633}.ghh3-reference-empty{grid-column:1/-1;width:100%;aspect-ratio:5.2/1;align-items:flex-start;justify-content:center;text-align:left;padding:18px 24px}.ghh3-reference-empty .ghh3-drop-icon{font-size:14px;margin:0 7px 0 0}.ghh3-reference-empty .ghh3-drop-title{font-size:12px}.ghh3-reference-empty .ghh3-drop-subtitle{font-size:9px;margin-top:8px}.ghh3-drop-icon{font-size:14px;line-height:1.2;margin:0;color:#08b4ed;font-family:Arial,sans-serif}.ghh3-drop-title{font-size:10px;line-height:1.2;color:#d9e8f2}.ghh3-drop-title-row{display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.2}.ghh3-optional{color:#416d86;font-size:.82em;line-height:1.2;position:relative;top:-1px}.ghh3-audio-drop .ghh3-optional{top:-2px}.ghh3-drop-subtitle{font-size:8px;line-height:1.25;color:#8697a7;margin-top:3px}.ghh3-limit{grid-column:1/-1;color:#d47d8b;font-size:9px;padding:2px 3px 0;text-align:left}
+      .ghh3-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:5px}.ghh3-drop{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#08b4ed;cursor:pointer;border:1px dashed #2c5368;border-radius:6px;background:#101b26;padding:4px;box-sizing:border-box}.ghh3-drop:hover{border-color:#0aa4d6;background:#142633}.ghh3-reference-empty{grid-column:1/-1;width:100%;aspect-ratio:5.2/1;align-items:flex-start;justify-content:center;text-align:left;padding:18px 24px}.ghh3-reference-empty .ghh3-drop-icon{font-size:14px;margin:0 7px 0 0}.ghh3-reference-empty .ghh3-drop-title{font-size:12px}.ghh3-reference-empty .ghh3-drop-subtitle{font-size:9px;margin-top:8px}.ghh3-drop-icon{font-size:14px;line-height:1.2;margin:0;color:#08b4ed;font-family:Arial,sans-serif}.ghh3-drop-title{font-size:10px;line-height:1.2;color:#d9e8f2}.ghh3-drop-title-row{display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.2}.ghh3-optional{color:#416d86;font-size:.82em;line-height:1.2;position:relative;top:-1px}.ghh3-audio-drop .ghh3-optional{top:-2px}.ghh3-drop-subtitle{font-size:8px;line-height:1.25;color:#8697a7;margin-top:3px}.ghh3-limit{grid-column:1/-1;color:#d47d8b;font-size:9px;padding:2px 3px 0;text-align:left}
       .ghh3-keygrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ghh3-keygrid .ghh3-drop{aspect-ratio:16/9}.ghh3-keygrid .ghh3-drop:not(.ghh3-audio-drop) .ghh3-drop-subtitle{font-size:7px;color:#667887}.ghh3-keygrid .ghh3-audio-card,.ghh3-keygrid .ghh3-audio-drop{grid-column:1/-1;width:100%;height:34px;aspect-ratio:auto;margin-top:3px}
       .ghh3-card.br-aspect-anchor{border:2px solid #ff9f1c!important;box-shadow:0 0 0 1px rgba(255,159,28,.45),0 0 10px rgba(255,159,28,.22) inset!important}.ghh3-card.br-aspect-anchor::after{content:"定比例";position:absolute;left:2px;top:2px;z-index:7;padding:0 4px;border-radius:3px;background:#ff9f1c;color:#2a1400;font:bold 8px/12px Arial,sans-serif;pointer-events:none;letter-spacing:.5px}.ghh3-card.br-aspect-anchor .ghh3-card-name{color:#ffd7a1}.ghh3-card{min-width:0;aspect-ratio:1;border:1px solid #30485c;border-radius:6px;background:#1a2938;overflow:hidden;position:relative;cursor:pointer;touch-action:none}.ghh3-card.ghh3-reorder-source{opacity:.68;cursor:grabbing}.ghh3-card.ghh3-reorder-target{border-color:#18bdd3;box-shadow:0 0 0 2px rgba(24,189,211,.48) inset}.ghh3-reorder-indicator{display:none;position:absolute;left:50%;top:50%;z-index:8;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;background:rgba(11,27,35,.72);color:#d8f4f6;font:18px/24px Arial,sans-serif;pointer-events:none;box-shadow:0 0 0 1px rgba(117,209,218,.6)}.ghh3-card.ghh3-reorder-source .ghh3-reorder-indicator{display:flex}.ghh3-card img,.ghh3-card video{display:block;width:100%;height:100%;object-fit:cover;background:#071018}.ghh3-card:hover img,.ghh3-card:hover video{object-fit:contain}.ghh3-card-name{position:absolute;left:0;right:0;bottom:0;padding:2px 15px 2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:rgba(10,20,30,.6);font-size:7px;line-height:1.15}.ghh3-remove{position:absolute;right:1px;bottom:0;border:0;background:transparent;color:#d3e0ea;cursor:pointer;font-size:11px;z-index:3}.ghh3-media-controls{position:absolute;left:3px;right:3px;bottom:12px;z-index:4;height:14px;display:flex;align-items:center;color:rgba(255,255,255,.6);font:8px/1 Arial,sans-serif;pointer-events:none}.ghh3-media-toggle{width:14px;height:14px;padding:0;border:0;background:rgba(34,52,65,.52)!important;border-radius:50%;cursor:pointer;opacity:1;display:flex;align-items:center;justify-content:center;pointer-events:auto}.ghh3-media-toggle svg{display:block;width:10px;height:10px;overflow:visible}.ghh3-media-time{margin-left:auto}.ghh3-audio-drop{grid-column:1/-1;width:100%;height:34px;min-height:34px;aspect-ratio:auto;margin-top:0;font-size:9px}.ghh3-audio-card{grid-column:1/-1;width:100%;height:34px;aspect-ratio:auto;margin-top:0}.ghh3-prompt{display:block;width:100%;height:100%;min-height:0;resize:none;overflow:auto;box-sizing:border-box;border:0;border-radius:6px;background:#1d2731;color:#e1e9ef;padding:7px 7px calc(7px + 14 * 1.4em);font:12px/1.4 Arial,sans-serif;outline:none;user-select:text;scrollbar-width:thin;scrollbar-color:#1f3540 transparent}.ghh3-prompt::placeholder{color:#52616d;opacity:1}.ghh3-prompt::-webkit-scrollbar{width:5px}.ghh3-prompt::-webkit-scrollbar-track{background:transparent}.ghh3-prompt::-webkit-scrollbar-thumb{background:#1f3540;border-radius:3px}.ghh3-prompt::-webkit-scrollbar-thumb:hover{background:#294955}.ghh3-advanced{position:absolute;left:0;right:0;top:auto;bottom:0;z-index:50;display:flex;flex-direction:column-reverse;height:auto;min-height:0;margin:0;padding:0 0 2px;box-sizing:border-box;user-select:none;overflow:visible;background:var(--ghh3-node-bg,#1d2731)!important;border:0;border-radius:0;box-shadow:none}.ghh3-advanced>summary{background:var(--ghh3-node-bg,#1d2731)!important;padding-left:16px;padding-right:16px}.ghh3-advanced .ghh3-advanced-body{background:var(--ghh3-node-bg,#1d2731)!important;padding-left:16px;padding-right:16px}.ghh3-advanced[open]{background:var(--ghh3-node-bg,#1d2731)!important;border:0;border-radius:0;box-sizing:border-box;box-shadow:none}.ghh3-size{color:#0db5e8;font-size:12px;padding:2px 0 4px}
       .ghh3-size{display:flex;justify-content:space-between;align-items:center;color:#0db5e8;font-size:12px;padding:2px 3px 5px}.ghh3-task{white-space:nowrap}.ghh3-dimensions{white-space:nowrap;text-align:right}.ghh3-advanced-row{display:grid;grid-template-columns:minmax(0,1fr) 220px;align-items:center;gap:8px;min-height:30px}.ghh3-advanced-row>label{text-align:left;color:#aebdca}.ghh3-control{width:220px;justify-self:end;box-sizing:border-box;background:#182633;color:#dbe8f1;border:1px solid #354b5d;border-radius:4px;padding:5px}.ghh3-number{width:220px;height:30px;display:grid;grid-template-columns:26px minmax(0,1fr) 26px;align-items:stretch;justify-self:end}.ghh3-number button{border:1px solid #354b5d;background:#182633;color:#c7d8e4;font-size:10px;padding:0;cursor:pointer}.ghh3-number button:first-child{border-radius:4px 0 0 4px}.ghh3-number button:last-child{border-radius:0 4px 4px 0}.ghh3-number input{width:100%;min-width:0;border:1px solid #354b5d;border-left:0;border-right:0;border-radius:0;background:#182633;color:#dbe8f1;padding:5px;box-sizing:border-box}.ghh3-number input::-webkit-inner-spin-button,.ghh3-number input::-webkit-outer-spin-button{appearance:none;margin:0}.ghh3-toggle{position:relative;display:inline-flex;width:38px;height:22px;justify-self:end;cursor:pointer}.ghh3-toggle input{opacity:0;width:0;height:0}.ghh3-toggle span{position:absolute;inset:0;border-radius:12px;background:#39434d;border:1px solid #52616d;transition:.15s}.ghh3-toggle span:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#c3cbd1;transition:.15s}.ghh3-toggle input:checked+span{background:#0aa4d6;border-color:#0aa4d6}.ghh3-toggle input:checked+span:before{transform:translateX(16px);background:#fff}
@@ -557,6 +569,92 @@ function createPanel(node) {
 .ghh3-video-trim-inputs input{width:92px;box-sizing:border-box;background:#1d2b36;color:#dce7ee;border:1px solid #3a4d5b;border-radius:4px;padding:4px 6px;font:12px Arial,sans-serif}
         .ghh3-audio-trim-button,.ghh3-video-trim-button,.ghh3-sound{position:absolute;z-index:6;width:14px;height:14px;padding:0;border:0;border-radius:50%;background:rgba(34,52,65,.52)!important;color:#fff;font:9px/14px Arial,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .12s ease}.ghh3-audio-trim-button{right:3px;top:3px}.ghh3-audio-card .ghh3-audio-trim-button{right:40px;top:4px}.ghh3-video-trim-button{left:3px;top:3px}.ghh3-sound{right:2px;top:2px}.ghh3-card:hover .ghh3-audio-trim-button,.ghh3-card:hover .ghh3-video-trim-button,.ghh3-card:hover .ghh3-sound,.ghh3-audio-trim-button:focus-visible,.ghh3-video-trim-button:focus-visible,.ghh3-sound:focus-visible{opacity:1;pointer-events:auto}.ghh3-audio-trim-button:hover,.ghh3-video-trim-button:hover,.ghh3-sound:hover{color:#fff;background:rgba(45,75,88,.66)!important}/* BlackRinRemake grab-button-pos v1 */.ghh3-video-grab-button{position:absolute;z-index:6;width:15px;height:15px;padding:0;border:0;border-radius:50%;background:rgba(20,110,132,.72)!important;color:#c6f4fd;font:10px/15px Arial,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .12s ease;left:3px;top:21px;box-shadow:0 0 0 1px rgba(45,190,215,.55) inset}.ghh3-card:hover .ghh3-video-grab-button,.ghh3-video-grab-button:focus-visible{opacity:1;pointer-events:auto}.ghh3-video-grab-button:hover{background:rgba(32,165,192,.9)!important;color:#fff}/* BlackRinRemake frame-grab v1 */.ghh3-frame-grab{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid #18bdd3;border-radius:6px;background:#0d1b28;margin:2px 0}.ghh3-frame-grab video{width:100%;max-height:220px;border-radius:4px;background:#071018;display:block}.ghh3-frame-grab-row{display:flex;align-items:center;gap:6px}.ghh3-frame-grab-row input[type=range]{flex:1;accent-color:#18bdd3}.ghh3-frame-grab-time{font:9px/14px Consolas,monospace;color:#8ea3b2;white-space:nowrap}.ghh3-frame-grab-btn{flex:none;border:1px solid #18bdd3;border-radius:4px;background:rgba(24,189,211,.14);color:#9fdceb;font:9px/16px Arial,sans-serif;padding:1px 8px;cursor:pointer;white-space:nowrap}.ghh3-frame-grab-btn:hover{background:rgba(24,189,211,.3)}.ghh3-frame-grab-btn:disabled{opacity:.45;cursor:default}.ghh3-frame-grab-close{flex:none;border:0;background:transparent;color:#5c788c;font:10px/16px Arial,sans-serif;cursor:pointer}.ghh3-frame-grab-close:hover{color:#fff}.ghh3-frame-grab-btn.ghh3-grabbing{opacity:.55;pointer-events:none}.ghh3-trim-range-badge{position:absolute;left:2px;bottom:0;z-index:5;padding:0 4px;border-radius:3px 3px 0 0;background:rgba(10,164,214,.82);color:#04141c;font:8px/12px Arial,sans-serif;pointer-events:none}
         .ghh3-trim-overlay{position:fixed;inset:0;z-index:10200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.64);font:12px Arial,sans-serif}.ghh3-trim-dialog{width:min(720px,calc(100vw - 30px));box-sizing:border-box;padding:15px;background:#17222c;color:#d7e3ec;border:1px solid #365161;border-radius:9px;box-shadow:0 18px 52px rgba(0,0,0,.55)}.ghh3-trim-title{font-size:13px;margin-bottom:12px}.ghh3-trim-wave-wrap{position:relative;width:100%;height:190px;overflow:hidden;border:1px solid #324b5b;border-radius:6px;background:#0d1720;cursor:crosshair;touch-action:none}.ghh3-trim-wave-wrap.ghh3-trim-panning{cursor:grabbing}.ghh3-trim-wave{display:block;width:100%;height:100%}.ghh3-trim-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7f94a3;background:#0d1720}.ghh3-trim-times{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}.ghh3-trim-time{position:relative;padding:7px 9px;border-radius:5px;background:#1d2b36;color:#9fb0bc}.ghh3-trim-time strong{display:block;margin-top:3px;color:#e2edf3;font-size:13px;font-weight:500}.ghh3-trim-sync{position:absolute;right:6px;top:5px;border:1px solid #466474;border-radius:4px;background:#223744;color:#b8d2dc;padding:2px 7px;font:12px/16px Arial,sans-serif;cursor:pointer;box-shadow:inset 0 1px rgba(255,255,255,.04)}.ghh3-trim-sync:hover{background:#2a4a58;border-color:#5b8091;color:#d9f0f4}.ghh3-trim-controls{display:flex;align-items:center;gap:8px;margin-top:12px}.ghh3-trim-preview{display:flex;align-items:center;justify-content:center;width:30px;height:28px;border:1px solid #3a5363;border-radius:4px;background:#1d2b36;color:#dce7ee;padding:0;cursor:pointer}.ghh3-trim-preview svg{width:12px;height:12px}.ghh3-trim-hint{color:#778b99;font-size:10px}.ghh3-trim-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.ghh3-trim-actions button{border:1px solid #3a5363;border-radius:4px;background:#1d2b36;color:#dce7ee;padding:6px 14px;cursor:pointer}.ghh3-trim-actions button:last-child{background:#17535a;border-color:#26717a;color:#e8f6f6}.ghh3-trim-actions button:disabled,.ghh3-trim-preview:disabled{opacity:.45;cursor:not-allowed}
+      /* ===== BlackRinRemake w4-layout v1 ===== */
+      /* 左配置栏 */
+      .ghh3-rail{background:#131b24;border-right:1px solid rgba(51,74,93,.6);padding:10px 10px 12px;display:flex;flex-direction:column;gap:12px;min-width:0;overflow-y:auto;overflow-x:hidden}
+      .ghh3-rail::-webkit-scrollbar{width:5px}.ghh3-rail::-webkit-scrollbar-thumb{background:#1f3540;border-radius:3px}
+      .ghh3-rail-hd{display:flex;align-items:center;gap:7px;min-width:0}
+      .ghh3-rail-hd .t{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#7d93a2;white-space:nowrap}
+      .ghh3-rail-hd .ln{flex:1;height:1px;background:linear-gradient(90deg,#2a3c4c,transparent)}
+      .ghh3-rail-hd .cnt{font-family:Consolas,monospace;font-size:9px;color:#5f7385;white-space:nowrap}
+      .ghh3-rail-sec{display:flex;flex-direction:column;gap:8px;min-width:0}
+      .ghh3-rail-size{display:grid;grid-template-columns:1.15fr .85fr .85fr;gap:7px}
+      .ghh3-rail .ghh3-advanced-row{grid-template-columns:minmax(0,1fr);gap:3px;min-height:0;align-items:stretch}
+      .ghh3-rail .ghh3-advanced-row>label{font-size:9px;color:#7d93a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .ghh3-rail .ghh3-control{width:100%;min-width:0;padding:4px 5px;font-size:10.5px}
+      .ghh3-rail .ghh3-number{width:100%;min-width:0;grid-template-columns:20px minmax(0,1fr) 20px}
+      .ghh3-rail .ghh3-number input{padding:4px 3px;font-size:10.5px}
+      .ghh3-rail-wide{grid-column:1/-1}
+      .ghh3-rail-wide .ghh3-number{max-width:172px}
+      /* 高级选项在左栏里是普通分节，不再是贴底浮层（inline padding 用 !important 压过） */
+      .ghh3-rail>.ghh3-advanced{position:static;flex-direction:column;flex:none;margin:0;border:1px solid rgba(51,74,93,.55);border-radius:6px}
+      .ghh3-rail>.ghh3-advanced>summary{padding:6px 10px!important;font-size:11px}
+      /* W4/文档：高级选项体内是三列小字段网格（p4-advbd 1fr 1fr 1fr） */
+      .ghh3-rail>.ghh3-advanced .ghh3-advanced-body{padding:6px 10px 9px!important;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-content:start}
+      /* 模型开关 */
+      .ghh3-models-sw{display:flex;align-items:center;gap:8px;height:30px;padding:0 9px;border:1px solid #354b5d;border-radius:7px;background:#101b26;cursor:pointer;min-width:0;box-sizing:border-box}
+      .ghh3-models-sw:hover{border-color:#40607a}
+      .ghh3-models-sw .t{font-size:11px;color:#c9d8e4;white-space:nowrap}
+      .ghh3-models-sw .cur{margin-left:auto;font-family:Consolas,monospace;font-size:9px;color:#7d93a2;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .ghh3-models-sw.on{border-color:#0aa4d6;background:rgba(10,164,214,.13)}
+      .ghh3-models-sw.on .cur{color:#9fd8ef}
+      .ghh3-models-sw .m-sw{width:28px;height:15px;border-radius:8px;background:#39434d;position:relative;flex:none;transition:background .15s}
+      .ghh3-models-sw .m-sw:after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#c3cbd1;transition:left .15s,background .15s}
+      .ghh3-models-sw.on .m-sw{background:#0aa4d6}
+      .ghh3-models-sw.on .m-sw:after{left:15px;background:#fff}
+      /* 模型小窗（浮层挂 root 下，绝对定位由 placeModelPop 钳位） */
+      .ghh3-mpop{position:absolute;z-index:60;width:280px;background:#17222c;border:1px solid #365161;border-radius:9px;box-shadow:0 18px 52px rgba(0,0,0,.62);padding:11px 12px 12px;display:none;box-sizing:border-box}
+      .ghh3-mpop.open{display:block}
+      .ghh3-mpop .ttl{display:flex;align-items:center;gap:6px;font-size:11px;color:#edf5fb;margin-bottom:9px;white-space:nowrap}
+      .ghh3-mpop .ttl .x{margin-left:auto;cursor:pointer;color:#7d93a2;padding:0 3px}
+      .ghh3-mpop .ttl .x:hover{color:#e6e7ea}
+      .ghh3-mpop .ghh3-advanced-row{grid-template-columns:minmax(0,1fr);gap:3px;min-height:0}
+      .ghh3-mpop .ghh3-advanced-row+.ghh3-advanced-row{margin-top:8px}
+      .ghh3-mpop .ghh3-advanced-row>label{font-size:9px;color:#7d93a2}
+      .ghh3-mpop .ghh3-control{width:100%;min-width:0;padding:5px 6px;font-size:10.5px}
+      /* 右写作区 */
+      .ghh3-right{display:flex;flex-direction:column;min-width:0;padding:10px 12px;gap:9px}
+      .ghh3-strip{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
+      .ghh3-strip .ghh3-modes{margin:0;flex:none;width:300px}
+      .ghh3-strip .ghh3-mode{height:26px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .ghh3-strip .ghh3-size{margin-left:auto;padding:0;gap:5px;min-width:0}
+      .ghh3-strip .ghh3-task,.ghh3-strip .ghh3-dimensions{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:#14222d;border:1px solid #2b4152;font-size:9.5px;white-space:nowrap}
+      .ghh3-strip .ghh3-task{color:#8fa5b5;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+      .ghh3-strip .ghh3-dimensions{color:#0db5e8;font-family:Consolas,monospace;font-size:10.5px}
+      /* 提示词卡：组芯片行 = 卡片头 */
+      .ghh3-ecard{flex:1;min-height:0;display:flex;flex-direction:column;border:1px solid #26394a;border-radius:8px;background:#1d2731;overflow:hidden;min-width:0}
+      .ghh3-ecard>.ghh3-prompt-wrap{flex:1;min-height:0;height:auto;border-radius:0}
+      .ghh3-ecard-head{display:flex;align-items:center;gap:5px;min-width:0;flex:none;height:32px;padding:0 7px;background:#1a2530;border-bottom:1px solid #26394a;box-sizing:border-box}
+      .ghh3-echips{display:flex;align-items:center;gap:5px;min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#2c4557 transparent;padding:0}
+      .ghh3-echips::-webkit-scrollbar{display:block;height:4px}
+      .ghh3-echips::-webkit-scrollbar-track{background:transparent}
+      .ghh3-echips::-webkit-scrollbar-thumb{background:#2c4557;border-radius:2px}
+      .ghh3-echip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;border-radius:5px;flex:none;border:1px solid #334a5d;background:#15222d;cursor:pointer;font-size:10.5px;color:#c8d8e4;white-space:nowrap;box-sizing:border-box;user-select:none}
+      .ghh3-echip:hover{border-color:#18bdd3}
+      .ghh3-echip.on{border-color:#0aa4d6;background:linear-gradient(90deg,#1a3546,#132531);color:#eaf4fa;box-shadow:0 0 0 1px rgba(10,164,214,.4)}
+      .ghh3-echip .idx{width:14px;height:14px;border-radius:50%;background:#22384a;color:#9fd8ef;font:600 8.5px/14px Arial,sans-serif;text-align:center;flex:none}
+      .ghh3-echip.on .idx{background:#0aa4d6;color:#06131b}
+      .ghh3-echip .sec{font-family:Consolas,monospace;font-size:8.5px;color:#7d93a2}
+      .ghh3-echip.on .sec{color:#9fd8ef}
+      .ghh3-echip-dur{width:30px;padding:0 2px;border:1px solid transparent;border-radius:3px;background:transparent;color:#9fd8ef;font:10px/18px Consolas,monospace;text-align:center;pointer-events:auto}
+      .ghh3-echip-dur:hover,.ghh3-echip-dur:focus{border-color:#354b5d;background:#0d1820;outline:none}
+      .ghh3-ecops{display:flex;align-items:center;gap:2px;flex:none}
+      .ghh3-ecops button{border:0;background:transparent;font:11px/1 Arial,sans-serif;cursor:pointer;padding:2px 3px;border-radius:3px}
+      .ghh3-ecops button:hover{background:rgba(90,167,214,.14)}
+      .ghh3-ebadge{margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:4px;background:rgba(10,164,214,.16);color:#8fd7ea;font-size:9.5px;white-space:nowrap;flex:none}
+      /* 窄节点：左栏转横排置顶，右写作区吃满 */
+      .ghh3-narrow{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important}
+      .ghh3-narrow>.ghh3-rail{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid rgba(51,74,93,.6);overflow:visible;padding:8px 10px}
+      .ghh3-narrow>.ghh3-rail>.ghh3-rail-sec{flex:1 1 44%;min-width:190px}
+      .ghh3-narrow>.ghh3-rail>.ghh3-advanced{flex:1 1 100%}
+      .ghh3-narrow>.ghh3-rail>.ghh3-rail-sec.ghh3-rail-media{flex:1 1 100%;max-height:132px;overflow-y:auto}
+      .ghh3-narrow>.ghh3-right{padding:8px 10px}
+      .ghh3-narrow .ghh3-strip{flex-wrap:wrap}
+      .ghh3-narrow .ghh3-strip .ghh3-size{margin-left:0}
+      /* 写作区矮于 340px 时收缩编辑器底部预留（默认 14 行预留 ≈242px 会把
+         bottom:0 顶穿；矮容器里缩到 3em，编辑器才够得着最末行） */
+      .ghh3-prompt-wrap{container-type:size}
+      @container (max-height: 340px){.ghh3-prompt-wrap .ghh3-prompt-rich{padding-bottom:calc(7px + 3em)}}
     `;
     root.appendChild(style);
     const size = make("div"); size.className = "ghh3-size";
@@ -568,9 +666,24 @@ function createPanel(node) {
     const modeRef = make("button", {}, t(isImageNode(node) ? "图生图 / 参考" : "All-purpose reference")); modeRef.className = "ghh3-mode"; modes.append(modeText, modeRef);
     // 图片节点只有「参考 / 图生图」一种用法，模式切换条不显示
     if (isImageNode(node)) modes.style.display = "none";
-    size.style.gridRow = "1";
-    modes.style.gridRow = "3";
-    root.append(size, modes);
+    /* BlackRinRemake w4-layout v1 */
+    // 两栏骨架：左配置栏（素材→尺寸→模型开关→高级选项）+ 右写作区（读数条→提示词卡）。
+    // 各区块仍在原处创建，这里只决定挂到哪个容器；renderGroups/render 走各自的引用。
+    const rail = make("div"); rail.className = "ghh3-rail";
+    const railMediaSec = make("div"); railMediaSec.className = "ghh3-rail-sec ghh3-rail-media";
+    const railSizeSec = make("div"); railSizeSec.className = "ghh3-rail-sec";
+    const railModelsSec = make("div"); railModelsSec.className = "ghh3-rail-sec";
+    const rightCol = make("div"); rightCol.className = "ghh3-right";
+    const eCard = make("div"); eCard.className = "ghh3-ecard";
+    const strip = make("div"); strip.className = "ghh3-strip";
+    // syncDomWidgetWidth 每 400ms 要摸这些引用做窄屏切换/控件回同步，先声明后赋值
+    let railMediaCount = null, railAspectSel = null, railMpInput = null;
+    let modelSwatchEl = null, modelPopEl = null, modelSummaryEl = null;
+    const modelSelectSync = [];   // {sel, name}：外部改 widget 值时回同步小窗下拉
+    strip.append(modes, size);   // 模式在左，读数 pill 靠 margin-left:auto 顶到最右
+    rightCol.append(strip, eCard);
+    rail.append(railMediaSec, railSizeSec, railModelsSec);
+    root.append(rail, rightCol);
 
     let layoutLock = false;
     let userHeight = INITIAL_NODE_HEIGHT;
@@ -622,6 +735,8 @@ function createPanel(node) {
             height: userHeight,
             panelWidth: clampWidth(savedState.panelWidth),
             advanced: !!advanced?.open,
+            modelsOpen: !!modelPopEl?.classList.contains("open"),
+            layout: "w4",
             audioModeByMode: { ...audioModeByMode },
             audioModeAutoByMode: { ...audioModeAutoByMode },
             optimizer: persistedOptimizer(),
@@ -653,6 +768,30 @@ function createPanel(node) {
     const syncDomWidgetWidth = () => {
         const targetW = Math.max(1, Math.round(Number(node.size?.[0]) || 0));
         if (targetW && domWidget.width !== targetW) domWidget.width = targetW;
+        /* BlackRinRemake w4-layout v1 */
+        // 窄节点左栏转横排置顶；顺带把左栏控件与 widget 值对齐
+        // （导入 JSON / 程序化写入都会绕过 DOM 控件直改 widget）。
+        // 阈值 790：左栏 clamp 下限 302 + 右侧模式条自身固定 386px +
+        // 两侧内边距，节点再窄就会把"模式按钮/时长帧数"挤出容器
+        // （实测 620/640/700 分别溢出 96/116/38px，880 才归零）。
+        if (targetW) root.classList.toggle("ghh3-narrow", targetW < 790);
+        const aspectWidget = widget(node, "aspect");
+        if (railAspectSel && aspectWidget && railAspectSel.value !== String(aspectWidget.value ?? "")) {
+            railAspectSel.value = String(aspectWidget.value ?? "");
+        }
+        const mpWidget = widget(node, "megapixels");
+        if (railMpInput && mpWidget && document.activeElement !== railMpInput) {
+            railMpInput.value = String(mpWidget.value ?? "");
+        }
+        for (const item of modelSelectSync) {
+            const w = widget(node, item.name);
+            if (w && item.sel.value !== String(w.value ?? "")) item.sel.value = String(w.value ?? "");
+        }
+        if (modelSummaryEl) {
+            const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
+            if (modelSummaryEl.textContent !== summary) modelSummaryEl.textContent = summary;
+        }
+        if (modelPopEl && modelPopEl.classList.contains("open")) placeModelPop();
     };
     syncDomWidgetWidth();
     /* BlackRinRemake width-sync v2 */
@@ -660,6 +799,12 @@ function createPanel(node) {
     // （画布缩到 42% 时就变成 213，面板于是被压成窄条）。加一层轻量守护，
     // 保证面板宽度始终等于节点真实宽度；节点删除时自动停掉。
     const widthGuard = setInterval(syncDomWidgetWidth, 400);
+    /* W4：ComfyUI 节点 body 自带 4px 顶 + 12px 底的浅色 padding，面板下方会露出一条
+       节点底色横带（浅色节点上尤其扎眼）——底衬归零，让面板贴到节点底 */
+    {
+        const nodeBodyEl = root.closest(".bg-node");
+        if (nodeBodyEl) nodeBodyEl.style.paddingBottom = "0px";
+    }
     const previousOnRemoved = node.onRemoved;
     node.onRemoved = function(...args) {
         clearInterval(widthGuard);
@@ -676,6 +821,9 @@ function createPanel(node) {
         ...mediaSlots, "task_type", "audio_mode", "audio_denoise_strength",
         "drive_audio_ordinal",
         "ref_image_size", "ref_image_scale", "gh_state_json",
+        // W4：四个模型 + 宽高比 + 一采折进左栏（模型开关小窗 / 尺寸栏），原生行全部收起
+        "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
+                "upscale_megapixels",
     ]) hideWidget(widget(node, name));
     // Old graphs may contain the literal string "(none)" in this hidden Int
     // input. Clean it before ComfyUI serializes/submits the prompt.
@@ -845,7 +993,7 @@ function createPanel(node) {
     let optimizerAbort = null;
     let optimizerTimer = null;
     let optimizerCompleteAudio = null;
-    const promptWrap = make("div"); promptWrap.className = "ghh3-prompt-wrap"; promptWrap.style.gridRow = "5";
+    const promptWrap = make("div"); promptWrap.className = "ghh3-prompt-wrap";
     const promptHighlight = make("div"); promptHighlight.className = "ghh3-prompt-highlight";
     const promptHighlightContent = make("div"); promptHighlightContent.className = "ghh3-prompt-highlight-content"; promptHighlight.append(promptHighlightContent);
     const promptVideoThumbnailCache = new Map();
@@ -1117,14 +1265,8 @@ function nodeColorToCss(value) {
         return "";
     }
     function advancedBackgroundColor() {
-        const color = nodeColorToCss(node.bgcolor)
-            || nodeColorToCss(node.color)
-            || nodeColorToCss(node.properties?.bgcolor)
-            || nodeColorToCss(node.properties?.color)
-            || nodeColorToCss(node._bgcolor)
-            || nodeColorToCss(node._color)
-            || "#1d2731";
-        return color;
+        // W4：高级选项已是左栏静态分节，浅色节点上跟节点色会把灰字洗到看不清——固定深色
+        return "#141f2a";
     }
     function syncAdvancedBackground(force = false) {
         const color = advancedBackgroundColor();
@@ -1138,6 +1280,7 @@ function nodeColorToCss(value) {
     syncAdvancedBackground(true);
     const advancedLabels = new Map();
     const advancedRows = new Map();
+    const panelSyncControls = [];
     const addAdvanced = (name, label, control) => { const row = make("div"); row.className = "ghh3-advanced-row"; const labelEl = make("label", {}, label); labelEl.dataset.ghh3Translation = label; row.appendChild(labelEl); row.appendChild(control); advancedBody.appendChild(row); advancedLabels.set(name, labelEl); advancedRows.set(name, row); };
     const localizedSelects = [];
     let upscalePreviewSync = null;
@@ -1151,10 +1294,11 @@ function nodeColorToCss(value) {
         syncOptions();
         s.onchange = () => setWidget(node, name, s.value);
         s._ghH3SyncOptions = syncOptions;
+        panelSyncControls.push(() => { const v = widget(node, name)?.value; if (values.includes(v)) s.value = v; });
         localizedSelects.push(s);
         return s;
     };
-    const number = (name, step, min, max) => { const wrap = make("div"); wrap.className = "ghh3-number"; const left = make("button", {}, "◀"); const n = document.createElement("input"); n.type = "number"; n.step = step; n.min = min; n.max = max; const raw = Number(widget(node, name)?.value); n.value = Number.isFinite(raw) ? raw : min; const right = make("button", {}, "▶"); const update = value => { const numeric = Number(value); const next = Math.max(Number(min), Math.min(Number(max), Number.isFinite(numeric) ? numeric : Number(min))); n.value = Number.isInteger(next) ? next : next.toFixed(2).replace(/0+$/, "").replace(/\.$/, ""); setWidget(node, name, next); }; left.onclick = () => update(Number(n.value || min) - Number(step)); right.onclick = () => update(Number(n.value || min) + Number(step)); n.onchange = () => update(n.value); wrap.append(left, n, right); return wrap; };
+    const number = (name, step, min, max) => { const wrap = make("div"); wrap.className = "ghh3-number"; const left = make("button", {}, "◀"); const n = document.createElement("input"); n.type = "number"; n.step = step; n.min = min; n.max = max; const raw = Number(widget(node, name)?.value); n.value = Number.isFinite(raw) ? raw : min; const right = make("button", {}, "▶"); const update = value => { const numeric = Number(value); const next = Math.max(Number(min), Math.min(Number(max), Number.isFinite(numeric) ? numeric : Number(min))); n.value = Number.isInteger(next) ? next : next.toFixed(2).replace(/0+$/, "").replace(/\.$/, ""); setWidget(node, name, next); }; left.onclick = () => update(Number(n.value || min) - Number(step)); right.onclick = () => update(Number(n.value || min) + Number(step)); n.onchange = () => update(n.value); n.oninput = () => { if (n.value !== "" && Number.isFinite(Number(n.value))) update(n.value); }; n.onkeydown = (e) => { if (e.key === "Enter") { update(n.value); n.blur(); } }; panelSyncControls.push(() => { const v = Number(widget(node, name)?.value); if (Number.isFinite(v)) n.value = Number.isInteger(v) ? v : v.toFixed(2).replace(/0+$/, "").replace(/\.$/, ""); }); wrap.append(left, n, right); return wrap; };
     const check = (name) => { const label = make("label"); label.className = "ghh3-toggle"; const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!widget(node, name)?.value; const track = make("span"); c.onchange = () => setWidget(node, name, c.checked); label.append(c, track); return label; };
     addAdvanced("audio_mode", t("Audio mode"), select("audio_mode", ["native", "lock_source", "reference_only", "remix_source"]));
     const audioStrengthControl = number("audio_denoise_strength", "0.05", "0", "1");
@@ -1168,7 +1312,9 @@ function nodeColorToCss(value) {
     // the target budget is exposed; the upscale node downstream reads the
     // emitted width/height. Disabling the second pass is done by bypassing
     // that branch, not by a switch here.
-    const upscaleMpControl = number("upscale_megapixels", "0.1", "0.1", "10");
+    // 范围对齐后端 schema：upscale_megapixels = 0.9–16（原来写 0.1–10，
+    // 既能设出后端不接受的 0.1，又够不到 16，恢复时却按 16 钳制）
+    const upscaleMpControl = number("upscale_megapixels", "0.1", "0.9", "16");
     addAdvanced("upscale_megapixels", t("Upscale megapixels"), upscaleMpControl);
     addAdvanced("upscale_size_preview", t("Upscale size"), (() => {
         const out = make("span", {}, "");
@@ -1202,6 +1348,156 @@ function nodeColorToCss(value) {
         upscalePreviewSync = sync;
         return out;
     })());
+    /* BlackRinRemake w4-rail v1 */
+    // ===== 左配置栏内容：MEDIA(上) → 尺寸(宽高比/一采/二采) → 模型开关(弹小窗) =====
+    const railHead = (title, cnt) => {
+        const hd = make("div"); hd.className = "ghh3-rail-hd";
+        const tEl = make("span", {}, title); tEl.className = "t";
+        const ln = make("span"); ln.className = "ln";
+        const c = make("span", {}, cnt); c.className = "cnt";
+        hd.append(tEl, ln, c);
+        return hd;
+    };
+    // 标签在上的紧凑字段行（复用 ghh3-advanced-row 结构，进左栏后由 CSS 转竖排）
+    const railField = (key, control) => {
+        const row = make("div"); row.className = "ghh3-advanced-row";
+        const lab = make("label", {}, t(key)); lab.dataset.ghh3Translation = key;
+        lab.title = t(key);   // 窄列里标签会被省略号截断，悬停给全称
+        row.append(lab, control);
+        advancedLabels.set(lab, lab);
+        return row;
+    };
+    // MEDIA 节头（计数由 render() 每次重建素材框时刷新）
+    const railMediaHd = railHead(t("Media"), "");
+    railMediaCount = railMediaHd.querySelector(".cnt");
+    railMediaSec.appendChild(railMediaHd);
+    // 尺寸节：宽高比下拉 + 一采步进器；「二采/二采尺寸」两行从高级选项搬进这一栏
+    const railSizeHd = railHead(t("Size"), "");
+    const railSizeGrid = make("div"); railSizeGrid.className = "ghh3-rail-size";
+    const aspectSel = document.createElement("select");
+    aspectSel.className = "ghh3-control";
+    aspectSel.replaceChildren(...ASPECT_INTERNAL_VALUES.map(v => new Option(aspectOptionLabel(v), v)));
+    {
+        const aspectWidget = widget(node, "aspect");
+        aspectSel.value = ASPECT_INTERNAL_VALUES.includes(aspectInternalValue(aspectWidget?.value))
+            ? aspectInternalValue(aspectWidget.value) : "adaptive";
+        aspectSel.onchange = () => {
+            const aspectWidget = widget(node, "aspect");
+            if (!aspectWidget) return;
+            aspectWidget.value = aspectSel.value;
+            aspectWidget._ghH3AspectInternalValue = aspectSel.value;
+            aspectWidget.callback?.call(aspectWidget, aspectSel.value);
+        };
+    }
+    railAspectSel = aspectSel;
+    // 图片节点没有二采：百万像素范围跟后端 schema（0.9–16），标签也不带「一采」
+    const railMpCtl = isImageNode(node) ? number("megapixels", "0.1", "0.9", "16.0") : number("megapixels", "0.1", "0.1", "2.0");
+    railMpInput = railMpCtl.querySelector("input");
+    const upscaleRow = advancedRows.get("upscale_megapixels");
+    const upscalePreviewRow = advancedRows.get("upscale_size_preview");
+    railSizeGrid.append(
+        railField("Aspect ratio", aspectSel),
+        railField(isImageNode(node) ? "Megapixels" : "First-stage megapixels", railMpCtl),
+    );
+    // 图片节点专属第三列：参考图短边（原生行已隐藏，这里镜像 widget）
+    if (isImageNode(node)) {
+        const rsW = widget(node, "ref_short_edge");
+        const rsSel = document.createElement("select");
+        rsSel.className = "ghh3-control";
+        const rsValues = Array.isArray(rsW?.options?.values) ? rsW.options.values.map(String) : ["1024", "736", "480"];
+        rsSel.replaceChildren(...rsValues.map(v => new Option(v, v)));
+        if (rsW && rsValues.includes(String(rsW.value))) rsSel.value = String(rsW.value);
+        rsSel.onchange = () => setWidget(node, "ref_short_edge", rsSel.value);
+        railSizeGrid.appendChild(railField("Ref short edge", rsSel));
+    }
+    // 这两行原来在高级选项里、且被 updateAdvancedVisibility 的白名单一直藏着；
+    // 搬进尺寸栏后从 map 里摘掉，免得白名单再把它们藏回去。
+    // W4/文档：二采与宽高比、一采同排三列；只有「二采尺寸」读数行占满整行。
+    if (upscaleRow) railSizeGrid.appendChild(upscaleRow);
+    if (upscalePreviewRow) { upscalePreviewRow.classList.add("ghh3-rail-wide"); railSizeGrid.appendChild(upscalePreviewRow); }
+    advancedRows.delete("upscale_megapixels");
+    advancedRows.delete("upscale_size_preview");
+    if (isImageNode(node)) {
+        // 图片节点没有二采概念（整块高级选项都不显示），这两行也收掉
+        if (upscaleRow) upscaleRow.style.display = "none";
+        if (upscalePreviewRow) upscalePreviewRow.style.display = "none";
+    }
+    railSizeSec.append(railSizeHd, railSizeGrid);
+    // 模型开关 + 小窗：模型下拉收进浮层，开关状态随工作流保存
+    // （图片节点没有视频/音频 VAE，列表跟着节点走）
+    const modelFields = isImageNode(node)
+        ? [["unet_name", "Main model"], ["clip_name", "Text encoder"], ["vae_name", "Image VAE"]]
+        : [["unet_name", "Main model"], ["clip_name", "Text encoder"], ["video_vae_name", "Video VAE"], ["audio_vae_name", "Audio VAE"]];
+    const modelsHd = railHead(t("Models"), String(modelFields.length));
+    const modelSw = make("div"); modelSw.className = "ghh3-models-sw"; modelSwatchEl = modelSw;
+    {
+        const track = make("span"); track.className = "m-sw";
+        const label = make("span", {}, t("Models")); label.className = "t";
+        modelSummaryEl = make("span"); modelSummaryEl.className = "cur";
+        modelSw.append(track, label, modelSummaryEl);
+    }
+    modelPopEl = make("div"); modelPopEl.className = "ghh3-mpop";
+    {
+        const ttl = make("div"); ttl.className = "ttl";
+        ttl.append(document.createTextNode(`⚙ ${t("Model selection")} · ${modelFields.length}`));
+        const x = make("span", {}, "✕"); x.className = "x";
+        ttl.appendChild(x);
+        modelPopEl.appendChild(ttl);
+        for (const [name, key] of modelFields) {
+            const modelWidget = widget(node, name);
+            const sel = document.createElement("select");
+            sel.className = "ghh3-control";
+            const values = Array.isArray(modelWidget?.options?.values) ? modelWidget.options.values.map(String) : [];
+            sel.replaceChildren(...values.map(v => new Option(v, v)));
+            if (modelWidget && values.length) sel.value = values.includes(String(modelWidget.value)) ? String(modelWidget.value) : values[0];
+            sel.onchange = () => {
+                setWidget(node, name, sel.value);
+                const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
+                modelSummaryEl.textContent = summary;
+            };
+            modelSelectSync.push({ sel, name });
+            modelPopEl.appendChild(railField(key, sel));
+        }
+    }
+    const placeModelPop = () => {
+        if (!modelPopEl || !modelSwatchEl) return;
+        const popW = modelPopEl.offsetWidth || 280;
+        const popH = modelPopEl.offsetHeight || 240;
+        if (root.classList.contains("ghh3-narrow")) {
+            // 窄屏：浮层贴着开关正下方，水平钳在面板内
+            const left = Math.max(6, Math.min(modelSwatchEl.offsetLeft, root.offsetWidth - popW - 6));
+            modelPopEl.style.left = left + "px";
+            modelPopEl.style.top = (modelSwatchEl.offsetTop + modelSwatchEl.offsetHeight + 5) + "px";
+            return;
+        }
+        modelPopEl.style.left = (rail.offsetWidth + 8) + "px";
+        let top = modelSwatchEl.offsetTop - 12;
+        top = Math.max(34, Math.min(top, Math.max(34, root.offsetHeight - popH - 10)));
+        modelPopEl.style.top = top + "px";
+    };
+    modelSw.onclick = () => {
+        const open = !modelPopEl.classList.contains("open");
+        modelPopEl.classList.toggle("open", open);
+        modelSw.classList.toggle("on", open);
+        if (open) placeModelPop();
+        persistState();
+    };
+    modelPopEl.querySelector(".x").onclick = () => {
+        modelPopEl.classList.remove("open");
+        modelSw.classList.remove("on");
+        persistState();
+    };
+    railModelsSec.append(modelsHd, modelSw);
+    root.appendChild(modelPopEl);
+    {
+        const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
+        modelSummaryEl.textContent = summary;
+        if (savedState.modelsOpen) {
+            modelPopEl.classList.add("open");
+            modelSw.classList.add("on");
+            requestAnimationFrame(placeModelPop);
+        }
+    }
     const audioModeWidget = widget(node, "audio_mode");
     const audioModeByMode = savedState.audioModeByMode && typeof savedState.audioModeByMode === "object"
         ? { ...savedState.audioModeByMode } : {};
@@ -1376,7 +1672,9 @@ function nodeColorToCss(value) {
     // the UI after a real settings change, but no periodic polling is needed.
     window.addEventListener("storage", applyLocale);
     advanced.addEventListener("toggle", () => { persistState(); });
-    root.appendChild(promptWrap); root.appendChild(advanced);
+    // W4：编辑器进提示词卡（eCard），高级选项进左配置栏
+    eCard.appendChild(promptWrap);
+    rail.appendChild(advanced);
     // ===== 多段提示词组时间条（分组写提示词，配合 ✨ BlackRin 多段采样）=====
     // 点击组 → 上方主提示词编辑框切换为该组内容（走原优化器/标签/媒体标记）；
     // 拖动格子右缘单独调整该段时长。≥2 组才进多段模式。
@@ -1400,7 +1698,8 @@ function nodeColorToCss(value) {
     if (!brGroups.length) brGroups = [{ prompt: prompt.value || "", duration: Number(widget(node, "duration_seconds")?.value) || 5, cont: false }];
     let brActive = 0;
     const timelineWrap = make("div");
-    timelineWrap.style.cssText = "grid-row:2;min-width:0;border:1px solid #2d4255;border-radius:8px;padding:6px;margin:2px 0 6px;background:#111c27";
+    // 恢复旧版：分组是独立卡片（44px 整宽行），不再挤进 e-card 头
+    timelineWrap.style.cssText = "min-width:0;flex:none;border:1px solid #2d4255;border-radius:8px;padding:6px;background:#111c27";
     const tlStyle = make("style");
     tlStyle.textContent = ".ghh3-tl-frames::-webkit-inner-spin-button,.ghh3-tl-frames::-webkit-outer-spin-button{appearance:none;margin:0}.ghh3-tl-frames{-moz-appearance:textfield;appearance:textfield}";
     timelineWrap.appendChild(tlStyle);
@@ -1644,7 +1943,7 @@ function nodeColorToCss(value) {
             notifySegments(isChineseLocale() ? "导出失败，JSON 已打印到控制台" : "Export failed; JSON printed to console", true);
         }
     };
-    const segmentsButtonStyle = "border:1px solid #2c5368;border-radius:6px;background:#101b26;color:#9fd8ef;font-size:11px;padding:3px 8px;cursor:pointer";
+    const segmentsButtonStyle = "height:18px;padding:0 6px;border:1px solid #354b5d;border-radius:4px;background:#101b26;color:#9fd8ef;font-size:9px;cursor:pointer;flex:none;white-space:nowrap";
     const segmentsFileInput = make("input");
     segmentsFileInput.type = "file";
     segmentsFileInput.accept = ".json,application/json";
@@ -1672,8 +1971,9 @@ function nodeColorToCss(value) {
     const tlHint = make("span", {}, t("drag block edge to set duration")); tlHint.style.cssText = "font-size:9px;color:#667887";
 
     const tlAdd = make("button", {}, t("+ Add group")); tlAdd.style.cssText = "border:1px dashed #2c5368;border-radius:6px;background:#101b26;color:#08b4ed;font-size:11px;padding:3px 10px;cursor:pointer";
-    tlBar.append(tlTitle, tlHint, tlAdd, tlImport, tlExport, segmentsNotice);
+    // 恢复旧版：分组卡 = 工具行（标题/提示/＋加组/导入/导出/通知）＋ 44px 整宽组行一列
     const tlStrip = make("div"); tlStrip.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:0;padding:0";
+    tlBar.append(tlTitle, tlHint, tlAdd, tlImport, tlExport, segmentsNotice);
     timelineWrap.append(tlBar, tlStrip);
     // 图片节点没有分段概念，整条分组时间条不显示
     if (isImageNode(node)) timelineWrap.style.display = "none";
@@ -1752,6 +2052,7 @@ function nodeColorToCss(value) {
         setPromptWidget(node, clean);
         renderPromptHighlights();
     };
+    // W4：帧范围提示收进徽标与芯片 tooltip，改时长只需重算徽标
     const refreshStripLayout = () => {
         let startFrame = 1;
         brGroups.forEach((group, index) => {
@@ -1760,7 +2061,7 @@ function nodeColorToCss(value) {
             const frames = groupFrames(group);
             const info = el.querySelector(".ghh3-tl-info");
             if (info) {
-                info.textContent = `${startFrame}-${startFrame + frames - 1} 帧`;
+                info.textContent = `${startFrame}-${startFrame + frames - 1} ${isChineseLocale() ? "帧" : "fr"}`;
                 const over = frames > 362;
                 info.style.color = over ? "#e0715a" : "#7d93a2";
                 info.title = over ? t("Over H3 training limit (362 frames ≈ 15s at 24fps); quality may degrade") : "";
@@ -1768,6 +2069,7 @@ function nodeColorToCss(value) {
             startFrame += frames;
         });
     };
+    // 恢复旧版：每组一整行 44px——左 名称+时长直改 / 中 帧范围 / 右 接续+删除
     const renderGroups = () => {
         syncUpscaleMode();
         tlStrip.replaceChildren();
@@ -1776,15 +2078,13 @@ function nodeColorToCss(value) {
             const frames = groupFrames(group);
             const active = index === brActive;
             const block = make("div");
-            // 一列一行：每行铺满容器宽度，左侧信息 / 中间引导轨 / 右侧操作
             const accent = active ? "#0aa4d6" : "#334a5d";
             block.style.cssText = "position:relative;width:100%;box-sizing:border-box;height:44px;"
                 + `border-radius:7px;border:1px solid ${accent};`
                 + `background:linear-gradient(90deg,${active ? "#1a3546" : "#182633"} 0%,${active ? "#132531" : "#131f2a"} 100%);`
                 + "color:#dce7ee;display:grid;grid-template-columns:158px minmax(0,1fr) 64px;"
-                + "align-items:center;gap:9px;padding:0 6px;cursor:pointer;overflow:hidden;user-select:none;margin-bottom:2px;"
+                + "align-items:center;gap:9px;padding:0 6px;cursor:pointer;overflow:hidden;user-select:none;"
                 + (active ? "box-shadow:0 0 0 1px rgba(10,164,214,.35)" : "");
-            // 左：序号 + 时长输入
             const left = make("div");
             left.style.cssText = "display:flex;align-items:center;gap:5px;min-width:0";
             const name = make("span", {}, `${t("Prompt group")} ${index + 1}`);
@@ -1807,16 +2107,14 @@ function nodeColorToCss(value) {
             };
             left.append(name, durationInput);
             block.append(left);
-            // 中：帧范围 + PR 式引导轨（同一行内，缩略图按秒数比例摆放）
             const mid = make("div");
             mid.style.cssText = "position:relative;height:100%;min-width:0";
-            const info = make("div", {}, `${startFrame}-${startFrame + frames - 1} 帧`);
+            const info = make("div", {}, `${startFrame}-${startFrame + frames - 1} ${isChineseLocale() ? "帧" : "fr"}`);
             info.className = "ghh3-tl-info";
             info.style.cssText = `position:absolute;left:2px;top:2px;font-size:9px;${frames > 362 ? "color:#e0715a;" : "color:#7d93a2;"}pointer-events:none;z-index:3`;
             if (frames > 362) info.title = t("Over H3 training limit (362 frames ≈ 15s at 24fps); quality may degrade");
             mid.append(info);
             block.append(mid);
-            // 右：操作列（接续开关 / 删除）
             const ops = make("div");
             ops.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:3px";
             if (index > 0) {
@@ -1857,7 +2155,7 @@ function nodeColorToCss(value) {
                 }
                 brActive = index;
                 loadGroupIntoEditor(brGroups[index].prompt);
-                resetPrompt.classList.toggle("visible", !!brGroups[index].optimizer_before && !upstreamConnected());
+                resetPrompt.classList.toggle("visible", !!brGroups[index].optimizer_before);
                 saveGroups(); renderGroups();
             };
             tlStrip.appendChild(block);
@@ -1869,8 +2167,7 @@ function nodeColorToCss(value) {
         // 只看分组的话，参考模式下没有分组就会被误判成"没有快照"而把按钮藏起来。
         resetPrompt.classList.toggle(
             "visible",
-            (!!(brGroups[brActive] && brGroups[brActive].optimizer_before) || optimizerBefore != null)
-            && !upstreamConnected()
+            !!(brGroups[brActive] && brGroups[brActive].optimizer_before) || optimizerBefore != null
         );
     };
     tlAdd.onclick = () => {
@@ -1893,7 +2190,8 @@ function nodeColorToCss(value) {
     // 旧实现在这里读 prompt.textContent 写进 group.prompt：这个监听比
     // commitPromptEditorInput 先跑，读到的是**上一拍**的文本（慢半拍），
     // 删字删空时会把旧文本又写回去。统一由 commitPromptEditorInput 同步分组。
-    root.insertBefore(timelineWrap, modes);
+    // 恢复旧版：分组卡是独立行，位于模式/尺寸条与提示词卡之间
+    eCard.parentNode.insertBefore(timelineWrap, eCard);
     renderGroups();
     const commitPromptEditorInput = () => {
         const keepFocus = document.activeElement === prompt || prompt.dataset.ghh3Editing === "1";
@@ -1961,29 +2259,7 @@ function nodeColorToCss(value) {
     };
     window.addEventListener("keydown", capturePromptHistoryKeys, true);
     window.addEventListener("keyup", releasePromptHistoryKeys, true);
-    function upstreamConnected() {
-        const input = node.inputs?.find(item => item.name === "prompt_override");
-        return input?.link != null;
-    }
-    function refreshPromptConnection() {
-        const external = upstreamConnected();
-        prompt.readOnly = external;
-        promptWrap.classList.toggle("external", external);
-        prompt.title = external ? t("Prompt is connected to an upstream node; the internal prompt is disabled!") : "";
-        optimizePrompt.disabled = external;
-        resetPrompt.disabled = external;
-    }
-    const updateWorkflowState = () => {
-        refreshPromptConnection();
-    };
-    workflowStateHandlers.add(updateWorkflowState);
     installWorkflowStateMonitor();
-    const oldConnectionsChange = node.onConnectionsChange;
-    node.onConnectionsChange = function(...args) {
-        const result = oldConnectionsChange?.apply(this, args);
-        queueMicrotask(refreshPromptConnection);
-        return result;
-    };
     function delayedTooltip(button, getText) {
         let timer = null; let tip = null;
         const clear = () => { clearTimeout(timer); timer = null; tip?.remove(); tip = null; };
@@ -2131,8 +2407,8 @@ function nodeColorToCss(value) {
         if (Number.isFinite(nextWidth) && nextWidth !== clampWidth(savedState.panelWidth)) {
             savedState.panelWidth = clampWidth(nextWidth);
         }
-        // 原生控件行 + 面板五行内容的最小高度；低于它 DOM 会溢出节点边框
-        if (Number.isFinite(nextHeight) && nextHeight < 720) this.size[1] = 720;
+        // 面板内容（读数条 + 提示词卡）的最小高度；低于它 DOM 会溢出节点边框
+        if (Number.isFinite(nextHeight) && nextHeight < 480) this.size[1] = 480;
         previousOnResize?.apply(this, args);
         syncDomWidgetWidth();
         if (layoutLock || !Number.isFinite(nextHeight)) return;
@@ -2397,7 +2673,6 @@ function nodeColorToCss(value) {
         renderPromptHighlights();
     };
     function insertTag(kind, slot) {
-        if (upstreamConnected()) return;
         const raw = labelFor(slot, kind);
         const task = resolvedTaskType();
         let tag;
@@ -2422,7 +2697,6 @@ function nodeColorToCss(value) {
         persistState();
     }
     function insertVideoAudioTag(slot) {
-        if (upstreamConnected()) return;
         const ordinal = audioOrdinalFor(slot);
         if (media.get(slot)?.muted || !ordinal) return;
         const a = document.activeElement === prompt ? prompt.selectionStart : prompt.value.length;
@@ -2575,7 +2849,7 @@ function nodeColorToCss(value) {
         try { defaults = await fetchOptimizerJson(`${OPTIMIZER_ROUTE}/config`, { cache: "no-store" }); }
         catch (error) { throw new Error(`${t("Unable to load prompt optimizer settings")}: ${error.message}`); }
         optimizerSettings = migrateLegacyOptimizerDefault(defaults);
-        refreshOptimizerName(); refreshPromptConnection();
+        refreshOptimizerName();
         return optimizerSettings;
     }
     // 最大输出 tokens 的硬边界，与后端 prompt_optimizer.MAX_TOKENS_* 保持一致。
@@ -2734,7 +3008,7 @@ function nodeColorToCss(value) {
                 const body = { provider: provider.value, assistant_service: assistant ? assistantService.value : "", rule: ruleSelect.value, api_url: provider.value === "custom" ? url.value : preset?.url || url.value, model: selectedModel, protocol: provider.value === "custom" ? protocol.value : preset?.protocol || protocol.value, read_media: readMedia.checked, unload_after: unloadAfter.checked, max_tokens: Number(maxTokens.value), auto_optimize: autoOptimize.checked, api_keys: { ...providerApiKeys }, provider_models: { ...providerModels } };
                 body.api_key = key.value;
                 body.has_api_key = !!key.value;
-                optimizerSettings = body; refreshOptimizerName(); refreshPromptConnection(); persistState(); close();
+                optimizerSettings = body; refreshOptimizerName(); persistState(); close();
             };
             document.body.append(overlay);
         }).catch(error => alert(error.message));
@@ -2876,7 +3150,6 @@ function nodeColorToCss(value) {
     }
     optimizerGear.onclick = openOptimizerSettings;
     resetPrompt.onclick = () => {
-        if (upstreamConnected()) return;
         // 分组模式：只还原激活组自己的优化前文本，绝不跨组/跨上下文。
         // 注意：该组没有快照时要往下落到「按模式存的快照」，不能直接 return——
         // 参考模式（all_reference）的优化结果存的是 optimizerBeforeByMode，
@@ -2931,7 +3204,7 @@ function nodeColorToCss(value) {
         });
     }
     async function runPromptOptimization({ automatic = false } = {}) {
-        if (optimizing || upstreamConnected() || node.graph !== app.graph || (node.mode != null && node.mode !== 0)) return false;
+        if (optimizing || node.graph !== app.graph || (node.mode != null && node.mode !== 0)) return false;
         const optimizationMode = state.mode;
         const before = prompt.value;
         const task = resolvedTaskType();
@@ -2984,7 +3257,7 @@ function nodeColorToCss(value) {
         }
         finally {
             clearInterval(optimizerTimer); optimizerTimer = null; optimizerAbort = null; optimizerRequestId = null; optimizing = false;
-            elapsedPrompt.classList.remove("visible"); elapsedPrompt.textContent = ""; optimizePrompt.classList.remove("ghh3-prompt-loading"); refreshPromptConnection();
+            elapsedPrompt.classList.remove("visible"); elapsedPrompt.textContent = ""; optimizePrompt.classList.remove("ghh3-prompt-loading");
         }
     }
     optimizePrompt.onclick = async () => {
@@ -4007,8 +4280,15 @@ function nodeColorToCss(value) {
             if (uploadNotice) grid.appendChild(make("div", {}, uploadNotice)).className = "ghh3-limit";
             box.appendChild(grid);
         }
-    box.style.gridRow = "4";
-    root.insertBefore(box, promptWrap);
+    // W4：素材框挂左栏 MEDIA 节（render 每次都重建），节头计数同步刷新
+    railMediaSec.appendChild(box);
+    if (railMediaCount) {
+        const counts = { image: 0, video: 0, audio: 0 };
+        for (const [, entry] of media) if (counts[entry.kind] !== undefined) counts[entry.kind]++;
+        railMediaCount.textContent = isChineseLocale()
+            ? `图${counts.image} · 视${counts.video} · 音${counts.audio}`
+            : `${counts.image}img · ${counts.video}vid · ${counts.audio}aud`;
+    }
     if (!preservePromptTags) repairLegacyReferenceTags();
     refreshTaskType(); refreshAdaptiveRatio(); syncLayout();
     }
@@ -4193,11 +4473,38 @@ function nodeColorToCss(value) {
             const configuredState = hook === "onConfigure" ? args[0]?.properties?.[stateKey] : null;
             const result = old?.apply(this, args);
             sanitizeHiddenInputs(this);
+            // prompt_override 已从 schema 删除：旧 workflow 的序列化里还留着这个
+            // 接入口——加载时就地摘掉。
+            // 注意 this.links 里存的是 link id（不是 link 对象），要动 target_slot
+            // 必须拿 graph.links[id]；直接把 id 当对象用是空转，会把连线留成悬空的。
+            {
+                const poIdx = this.inputs?.findIndex(item => item.name === "prompt_override");
+                if (poIdx >= 0) {
+                    const graph = this.graph;
+                    const staleId = this.inputs[poIdx]?.link;
+                    if (staleId != null && graph?.links?.[staleId]) {
+                        const stale = graph.links[staleId];
+                        const origin = graph.getNodeById?.(stale.origin_id);
+                        try {
+                            origin?.disconnectOutput?.(stale.origin_slot, stale.origin_id);
+                        } catch { /* 老版本没有 disconnectOutput 就算了，下面删记录一样干净 */ }
+                        delete graph.links[staleId];
+                    }
+                    this.inputs.splice(poIdx, 1);
+                    if (Array.isArray(this.links)) this.links.splice(poIdx, 1);
+                    for (const id of this.links || []) {
+                        const link = graph?.links?.[id];
+                        if (link && link.target_slot > poIdx) link.target_slot -= 1;
+                    }
+                }
+            }
             for (const n of [
                 "main_mode", "prompt", "task_type", ...mediaSlots,
                 "audio_mode", "audio_denoise_strength",
                 "drive_audio_ordinal", "ref_image_size", "ref_image_scale",
                 "gh_state_json",
+                "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
+                "upscale_megapixels",
             ]) hideWidget(widget(node,n));
             normalizeIntWidget(node, "drive_audio_ordinal", 1, 0, 6);
             if (hook === "onConfigure") {
@@ -4311,7 +4618,7 @@ function nodeColorToCss(value) {
                     saveGroups();
                 }
                 optimizerSettings = restored.optimizer || optimizerSettings;
-                refreshOptimizerName(); refreshPromptConnection();
+                refreshOptimizerName();
                 optimizerCache = restored.optimizerCache || null;
                 if (restored.audioModeByMode && typeof restored.audioModeByMode === "object") {
                     for (const mode of ["text_keyframes", "all_reference"]) {
@@ -4369,6 +4676,7 @@ function nodeColorToCss(value) {
                 updateAdvancedVisibility();
                 render();
                 syncLayout(userHeight, true);
+                try { for (const f of panelSyncControls) f(); refreshSize(); } catch {}
                 if (currentRestoreEpoch === restoreEpoch) restoringState = false;
                 });
             }
@@ -4407,7 +4715,7 @@ function nodeColorToCss(value) {
     const oldRemoved = node.onRemoved;
     node.onRemoved = function(...args) {
         autoOptimizerHandlers.delete(autoOptimizeBeforeQueue);
-        workflowStateHandlers.delete(updateWorkflowState);
+        try { if (typeof updateWorkflowState !== "undefined") workflowStateHandlers.delete(updateWorkflowState); } catch {}
         clearInterval(optimizerTimer);
         optimizerAbort?.abort();
         optimizerCompleteAudio?.pause(); optimizerCompleteAudio = null;
@@ -4440,12 +4748,14 @@ function nodeColorToCss(value) {
             userHeight = Math.max(0, Number(savedState.height));
         }
         advanced.open = !!savedState.advanced;
-        const restoreWidth = clampWidth(savedState.panelWidth);
+        let restoreWidth = clampWidth(savedState.panelWidth);
+        // W4：老工作流（无 layout 标记）存的 500px 是旧默认宽度，静默升一次 880；
+        // 有 w4 标记的 500 是用户故意拖窄的，保留并走窄屏布局
+        if (restoreWidth < 620 && savedState.layout !== "w4") { restoreWidth = WIDTH; savedState.panelWidth = WIDTH; }
         if (node.size?.[0] !== restoreWidth || node.size?.[1] !== userHeight) {
             node.setSize([restoreWidth, userHeight]);
         }
         syncLayout(userHeight, true);
-        refreshPromptConnection();
         if (initialRestoreEpoch === restoreEpoch) {
             restoringState = false;
             persistState();

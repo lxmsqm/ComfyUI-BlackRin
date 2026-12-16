@@ -20,7 +20,6 @@ from .minimax.integration import (
     BlackRin_MiniMaxH3Integration,
     BlackRin_MiniMaxH3Adapter,
     BlackRin_MultiSegmentSampler,
-    BlackRin_H3Migration,
 )
 from . import blackrin_config
 from .sol_attn import SolAttnMiniMax  # SOL 稳定注意力（Apache-2.0，V3 节点）
@@ -61,13 +60,11 @@ NODE_CLASS_MAPPINGS.update({
     "BlackRin_MiniMaxH3Integration": BlackRin_MiniMaxH3Integration,
     "BlackRin_MiniMaxH3Adapter": BlackRin_MiniMaxH3Adapter,
     "BlackRin_MultiSegmentSampler": BlackRin_MultiSegmentSampler,
-    "BlackRin_H3Migration": BlackRin_H3Migration,
 })
 NODE_DISPLAY_NAME_MAPPINGS.update({
     "BlackRin_MiniMaxH3Integration": "✨ BlackRin H3智能一体化",
     "BlackRin_MiniMaxH3Adapter": "✨ BlackRin H3适配器",
     "BlackRin_MultiSegmentSampler": "✨ BlackRin 多段采样",
-    "BlackRin_H3Migration": "✨ 迁移一体化",
 })
 
 # 首次使用时从提示词小助手迁移一份配置；已有自己的配置则原样不动
@@ -120,3 +117,10 @@ from .h3_reframe import (  # noqa: E402
 )
 NODE_CLASS_MAPPINGS.update(_REFRAME_NODE_MAPPINGS)
 NODE_DISPLAY_NAME_MAPPINGS.update(_REFRAME_NODE_NAMES)
+
+
+# ── H3 二采一体化：91 放大 + 103 分段采样 合并（chunk 同频对齐）─────────────
+from .minimax.second_pass import BlackRin_H3SecondPass as _H3SecondPass  # noqa: E402
+_second_schema = _H3SecondPass.GET_SCHEMA()
+NODE_CLASS_MAPPINGS[_second_schema.node_id] = _H3SecondPass
+NODE_DISPLAY_NAME_MAPPINGS[_second_schema.node_id] = _second_schema.display_name or _second_schema.node_id

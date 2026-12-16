@@ -955,6 +955,8 @@ function renderSources() {
         const count = state.sourceCounts[key];
         ref.count.textContent = count == null ? "" : String(count);
     }
+    // 「加载到本地」只管「风格」源（图在 GitHub 图库 lxmsqm/style-examples），别的源不显示
+    if (dom.localBtn) dom.localBtn.style.display = state.source === "styles" ? "" : "none";
 }
 
 /** 面板里循环切换某个随机范围的收藏范围：全部 → 只抽收藏 → 排除收藏 */

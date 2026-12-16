@@ -216,6 +216,6 @@ python vae_conv_patch.py revert --comfy <ComfyUI 目录>   # 还原官方原版
 - 后端 `grimoire/server.py` 按本地有无缓存拼地址：
   - 本地有 `grimoire/thumbs/<相对路径>` → `/blackrin/grimoire/local_thumb?p=...`
   - 没有 → `https://raw.githubusercontent.com/lxmsqm/style-examples/main/<相对路径>`
-- 魔导书面板工具栏的 **「加载到本地」** 按钮：一键把缺的图下回 `grimoire/thumbs/`（16 并发，按钮显示 `下载中 n/3945…`，下完变 `已本地化 ✓`），之后断网也能看图
+- 魔导书面板工具栏的 **「加载到本地」** 按钮（只在「风格」源显示）：一键把缺的图下回 `grimoire/thumbs/`（16 并发，按钮显示 `下载中 n/3945…`，下完变 `已本地化 ✓`），之后断网也能看图
 - 接口：`GET /blackrin/grimoire/thumbs_local_status`、`POST /blackrin/grimoire/thumbs_local_start`
 - `grimoire/thumbs/` 已在 `.gitignore`（本地缓存目录，不入库）

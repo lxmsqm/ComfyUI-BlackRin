@@ -74,6 +74,10 @@ def calibrate_bounds_to_audio(bounds, T, audio_len):
     audio_frames = audio_len / FRAME_RESCALE
     if abs(audio_frames - naive) <= 2.0:
         return bounds
+    if audio_frames < naive:
+        print(f"[BlackRin 二采] 音频折算 {audio_frames:.0f} 帧 < token 序列 {naive} 帧（多段相位差），"
+              f"不缩放段界、按 f 值走")
+        return bounds
     k = audio_frames / naive
     return [(k0, int(round(f0 * k)), k1, int(round(f1 * k))) for (k0, f0, k1, f1) in bounds]
 

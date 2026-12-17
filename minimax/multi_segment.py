@@ -101,11 +101,25 @@ def _segment_plan(entry) -> tuple[int, int | None]:
     return int(entry), None
 
 
-def _cut_av_latent(latent: dict, head_tokens: int, keep_tokens: int) -> dict:
-    """按 token 精确裁剪：丢掉头部 head_tokens，保留 keep_tokens（AV 对齐）。"""
+def _cut_av_latent(latent: dict, head_tokens: int, keep_tokens: int,
+                   accumulated: int | None = None) -> dict:
+    """按 token 精确裁剪：丢掉头部 head_tokens，保留 keep_tokens（AV 对齐）。
+
+    accumulated（本段起点已累加的导出 token 数）非 None 时，音频长度按**全局相位**算：
+        span = frames_for_tokens(accumulated + keep_tokens) − frames_for_tokens(accumulated)
+    只用 frames_for_tokens(keep_tokens) 时每段相位各自 reset，累加会少算
+    （16 段 → 音频 4398 帧 vs 视频 frames_for_tokens(1302)=4425 帧）→ 二采
+    calibrate_bounds_to_audio 拿音频当标尺把段界整体缩 0.9939 → 锚点每块往前
+    偏 1~7 token（1:34 起块状网格 / 闪烁 / 变脸）。
+    """
     video, audio = _av_streams(latent)
     a0 = round(frames_for_tokens(head_tokens) * FRAME_RESCALE)
-    a1 = a0 + round(frames_for_tokens(keep_tokens) * FRAME_RESCALE)
+    if accumulated is None:
+        span_frames = frames_for_tokens(keep_tokens)
+    else:
+        span_frames = (frames_for_tokens(accumulated + keep_tokens)
+                       - frames_for_tokens(accumulated))
+    a1 = min(a0 + round(span_frames * FRAME_RESCALE), audio.shape[-1])
     return {
         "samples": comfy.nested_tensor.NestedTensor(
             (video[..., head_tokens:head_tokens + keep_tokens, :, :],
@@ -211,7 +225,7 @@ def sample_multi_segment(
                 f"BlackRin 多段采样：段 {index + 1} 采样长度不足"
                 f"（需 {head_tokens + keep_tokens} token，只有 {sampled_tokens}）"
             )
-        exported = _cut_av_latent(samples, head_tokens, keep_tokens)
+        exported = _cut_av_latent(samples, head_tokens, keep_tokens, accumulated)
         parts.append(exported)
         prev_export = exported
         accumulated += keep_tokens

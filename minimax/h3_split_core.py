@@ -132,7 +132,41 @@ def trim_keyframe(kf, f0, f1):
             out["audio_latent"] = audio_latent[..., a_start:a_end].contiguous()
             if "resolved_frame_index" not in out:
                 out["resolved_frame_index"] = max(0, idx - f0)
+    # 二采重编码要用的原图/VAE 必须跟着走，否则 reanchor 只能对一采 latent 插值
+    for _extra in ("source_image", "video_vae"):
+        if _extra in kf:
+            out[_extra] = kf[_extra]
     return out if ("latent" in out or "audio_latent" in out) else None
+
+# 二采 keyframe 重编码缓存：(source_image.data_ptr, shape, spatial) -> (source_image, latent)
+_KEYFRAME_REENCODE_CACHE = {}
+
+def _reencode_keyframe_latent(kf, spatial):
+    """按二采目标 latent 尺寸重新编码 keyframe 原图，替代对一采 latent 的 bilinear 插值。
+
+    一采画布（0.5MP 9:16 → 544×960）把首帧 encode 成 60×34 latent；二采直接
+    interpolate 到 86×48 只是放大一块已降采样的 latent，首帧肉眼发糊。
+    conditioning.py 早就把 pre-encode 的 source_image + video_vae 挂在 keyframe 上，
+    这里按目标尺寸重编码原图取回细节。返回 None = 不可重编码，调用方继续走插值兜底。
+    """
+    src = kf.get("source_image")
+    vae = kf.get("video_vae")
+    if src is None or vae is None:
+        return None
+    key = (src.data_ptr(), tuple(src.shape), tuple(spatial))
+    hit = _KEYFRAME_REENCODE_CACHE.get(key)
+    if hit is not None and hit[0] is src:
+        return hit[1]
+    from .core import resize_image
+    pixel_w = spatial[1] * VAE_DOWNSAMPLE
+    pixel_h = spatial[0] * VAE_DOWNSAMPLE
+    image = resize_image(src, pixel_w, pixel_h, "center")
+    latent = vae.encode(image)
+    if latent.shape[3] != spatial[0] or latent.shape[4] != spatial[1]:
+        return None
+    print(f"[BlackRin 二采] keyframe 重编码 {pixel_w}x{pixel_h} -> latent {tuple(spatial)}（替代 bilinear）", flush=True)
+    _KEYFRAME_REENCODE_CACHE[key] = (src, latent)
+    return latent
 
 def reanchor_conditioning(cond, f0, f1, spatial):
     out = []
@@ -146,6 +180,10 @@ def reanchor_conditioning(cond, f0, f1, spatial):
                     for kf in trimmed:
                         lt = kf.get("latent")
                         if lt is not None and (lt.shape[3] != spatial[0] or lt.shape[4] != spatial[1]):
+                            re_latent = _reencode_keyframe_latent(kf, spatial)
+                            if re_latent is not None:
+                                kf["latent"] = re_latent.to(device=lt.device, dtype=lt.dtype)
+                                continue
                             B, C, T, H, W = lt.shape
                             kf["latent"] = torch.nn.functional.interpolate(
                                 lt.view(B * T, C, H, W), size=spatial, mode="bilinear",

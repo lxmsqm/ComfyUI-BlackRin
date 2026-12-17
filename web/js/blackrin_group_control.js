@@ -283,6 +283,20 @@ app.registerExtension({
                 };
 
                 const applyAll = () => {
+                    // 先解决「互斥对两侧都是 active」的冲突态：固定甲侧胜、乙侧写回 bypass。
+                    // 不写回 states 的后果：tick 每 600ms 先用 states 把乙侧套回 active → pair 的
+                    // aActive && bActive 分支又把它设 bypass → states 没变 → 下个 tick 再来一次，
+                    // 节点就在 启用↔屏蔽 之间永远来回闪（死循环）。
+                    let conflictFixed = false;
+                    for (const p of pairs) {
+                        const aOn = p.a.some(t => states[t] === "active");
+                        const bOn = p.b.some(t => states[t] === "active");
+                        if (aOn && bOn) {
+                            p.b.forEach(t => { states[t] = "bypass"; });
+                            conflictFixed = true;
+                        }
+                    }
+                    if (conflictFixed) save();
                     for (const [title, state] of Object.entries(states)) {
                         if ((app.graph.groups || []).some(g => g.title === title)) {
                             applyGroupState(title, state === "active" ? "active" : "bypass");

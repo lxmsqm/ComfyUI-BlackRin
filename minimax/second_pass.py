@@ -46,6 +46,7 @@ from .h3_split_core import (
     compute_h3_segments_adaptive,
     crop_keyframes_to_tile,
     FRAME_RESCALE,
+    POLISH_HALO,  # 2026-12-21 璃柚: 原缺此 import, seam_polish=auto/all 时 NameError
     frames_for_tokens,
     dc_correct,
     grade_pin,

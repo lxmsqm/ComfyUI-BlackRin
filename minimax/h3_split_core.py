@@ -127,7 +127,7 @@ def trim_keyframe(kf, f0, f1):
     if audio_latent is not None:
         rt = audio_latent.shape[-1]
         a_start = max(0, math.ceil((f0 - idx) * FRAME_RESCALE))
-        a_end = min(rt, math.floor((f1 - idx) / FRAME_RESCALE))
+        a_end = min(rt, math.floor((f1 - idx) * FRAME_RESCALE))  # 2026-12-21 璃柚: 与 a_start 同单位(帧x5/3), 原为除法致音频窗欠裁
         if a_end > a_start:
             out["audio_latent"] = audio_latent[..., a_start:a_end].contiguous()
             if "resolved_frame_index" not in out:
@@ -228,7 +228,8 @@ def identity_keyframes(source, f0, f1, spacing):
 def anchor_conditioning(cond, prev_video, f0, strength):
     t = tokens_for_frames(f0)
     if t >= prev_video.shape[2]:
-        raise ValueError("previous result does not reach the current segment start")
+        # 2026-12-20 璃柚: 跨段漂移 clamp——累积恰好齐段首时取末帧当锚，不再 raise
+        t = max(0, prev_video.shape[2] - 1)
     anchor_kf = {"resolved_frame_index": 0, "latent": prev_video[:, :, t:t + 1].contiguous()}
     aug = max(0.0, min(1.0, float(strength)))
     out = []

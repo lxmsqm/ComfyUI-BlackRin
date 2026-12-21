@@ -231,6 +231,10 @@ def _merge_h3_lora_dicts(entries):
     2026-12-22 璃柚：alpha/rank 也一并折进 up —— 原来只烘 strength、`.alpha` 被丢掉，合并
     产物 weights[2]=None → h() 的 scale 恒 1.0；碰到 alpha≠rank 的 lora 强度会偏。`.alpha`
     键不进合并产物（已经烘进 up）。
+
+    2026-12-22 璃柚：`.diff_b`（fusion 型 adaln 的偏置 delta）也收进来——多支求和、各自乘
+    strength 后写回 `<mod>.diff_b`（`_inject_adaln_egrid` 就按这个 key 找；它本身已含
+    alpha/r，所以只乘 strength，不再乘 alpha）。原来合并会把它整块丢掉。
     """
     import torch
     from collections import OrderedDict
@@ -262,6 +266,11 @@ def _merge_h3_lora_dicts(entries):
                 m = kk[:-len(".lora_B.weight")]
                 d = per.setdefault(m, {"down": [], "up": [], "st": []})
                 d["up"].append(v)
+            elif kk.endswith(".diff_b"):
+                # 2026-12-22 璃柚：fusion 型 adaln 偏置 delta —— 多支求和（diff_b 已含 alpha/r，只乘 strength）
+                m = kk[:-len(".diff_b")]
+                d = per.setdefault(m, {"down": [], "up": [], "st": []})
+                d.setdefault("db", []).append((v, float(strength)))
     out = {}
     for m, d in per.items():
         downs, ups, sts = d["down"], d["up"], d["st"]
@@ -269,6 +278,12 @@ def _merge_h3_lora_dicts(entries):
             continue
         out[m + ".lora_A.weight"] = torch.cat(downs, dim=0)
         out[m + ".lora_B.weight"] = torch.cat([u * s for u, s in zip(ups, sts)], dim=1)
+        if d.get("db"):
+            db = None
+            for _t, _s in d["db"]:
+                _t = _t * _s
+                db = _t if db is None else db + _t
+            out[m + ".diff_b"] = db
     return out
 
 

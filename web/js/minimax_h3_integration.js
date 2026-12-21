@@ -794,6 +794,7 @@ function createPanel(node) {
             const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
             if (modelSummaryEl.textContent !== summary) modelSummaryEl.textContent = summary;
         }
+        if (modelPopEl && modelPopEl.classList.contains("open")) placeModelPop();
     };
     syncDomWidgetWidth();
     /* BlackRinRemake width-sync v2 */
@@ -1425,32 +1426,86 @@ function nodeColorToCss(value) {
         if (upscalePreviewRow) upscalePreviewRow.style.display = "none";
     }
     railSizeSec.append(railSizeHd, railSizeGrid);
-    // 模型开关 + 小窗：模型下拉收进浮层，开关状态随工作流保存
-    // 2026-12-22 璃柚：模型选择不再用「开关 + 浮层」——直接常驻左栏最上面（素材之前）；
-    // 「视频参考编码」也并进来：它是下拉（选 VAE 文件；第一项(关闭) = 走全量 Video VAE），不是黑箱开关。
+    // （图片节点没有视频/音频 VAE，列表跟着节点走）
     const modelFields = isImageNode(node)
         ? [["unet_name", "Main model"], ["clip_name", "Text encoder"], ["vae_name", "Image VAE"]]
         : [["unet_name", "Main model"], ["clip_name", "Text encoder"], ["video_vae_name", "Video VAE"], ["audio_vae_name", "Audio VAE"], ["ref_video_vae_name", "Video reference encode"]];
     const modelsHd = railHead(t("Models"), String(modelFields.length));
-    const modelGrid = make("div"); modelGrid.className = "ghh3-models-grid";
-    for (const [name, key] of modelFields) {
-        const modelWidget = widget(node, name);
-        const sel = document.createElement("select");
-        sel.className = "ghh3-control";
-        const values = Array.isArray(modelWidget?.options?.values) ? modelWidget.options.values.map(String) : [];
-        sel.replaceChildren(...values.map(v => new Option(
-            (name === "ref_video_vae_name" && v === "(关闭)") ? t("Off (full Video VAE)") : v, v)));
-        if (modelWidget && values.length) {
-            sel.value = values.includes(String(modelWidget.value)) ? String(modelWidget.value) : values[0];
-            // 老工作流：这个槽以前是布尔开关/不存在 → 值可能是 false/undefined → 收敛到合法项
-            if (sel.value !== String(modelWidget.value)) setWidget(node, name, sel.value);
-        }
-        sel.onchange = () => setWidget(node, name, sel.value);
-        modelSelectSync.push({ sel, name });
-        modelGrid.appendChild(railField(key, sel));
+    const modelSw = make("div"); modelSw.className = "ghh3-models-sw"; modelSwatchEl = modelSw;
+    {
+        const track = make("span"); track.className = "m-sw";
+        const label = make("span", {}, t("Models")); label.className = "t";
+        modelSummaryEl = make("span"); modelSummaryEl.className = "cur";
+        modelSw.append(track, label, modelSummaryEl);
     }
-    railModelsSec.append(modelsHd, modelGrid);
-    modelPopEl = null;
+    modelPopEl = make("div"); modelPopEl.className = "ghh3-mpop";
+    {
+        const ttl = make("div"); ttl.className = "ttl";
+        ttl.append(document.createTextNode(`⚙ ${t("Model selection")} · ${modelFields.length}`));
+        const x = make("span", {}, "✕"); x.className = "x";
+        ttl.appendChild(x);
+        modelPopEl.appendChild(ttl);
+        for (const [name, key] of modelFields) {
+            const modelWidget = widget(node, name);
+            const sel = document.createElement("select");
+            sel.className = "ghh3-control";
+            const values = Array.isArray(modelWidget?.options?.values) ? modelWidget.options.values.map(String) : [];
+            sel.replaceChildren(...values.map(v => new Option(
+                (name === "ref_video_vae_name" && v === "(关闭)") ? t("Off (full Video VAE)") : v, v)));
+            if (modelWidget && values.length) {
+                sel.value = values.includes(String(modelWidget.value)) ? String(modelWidget.value) : values[0];
+                // 老工作流这槽以前是布尔开关/不存在 → 值可能是 false/undefined → 收敛到合法项
+                if (sel.value !== String(modelWidget.value)) setWidget(node, name, sel.value);
+            }
+            sel.onchange = () => {
+                setWidget(node, name, sel.value);
+                const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
+                modelSummaryEl.textContent = summary;
+            };
+            modelSelectSync.push({ sel, name });
+            modelPopEl.appendChild(railField(key, sel));
+        }
+    }
+    const placeModelPop = () => {
+        if (!modelPopEl || !modelSwatchEl) return;
+        const popW = modelPopEl.offsetWidth || 280;
+        const popH = modelPopEl.offsetHeight || 240;
+        if (root.classList.contains("ghh3-narrow")) {
+            // 窄屏：浮层贴着开关正下方，水平钳在面板内
+            const left = Math.max(6, Math.min(modelSwatchEl.offsetLeft, root.offsetWidth - popW - 6));
+            modelPopEl.style.left = left + "px";
+            modelPopEl.style.top = (modelSwatchEl.offsetTop + modelSwatchEl.offsetHeight + 5) + "px";
+            return;
+        }
+        // 2026-12-22 璃柚：浮层向节点「外」开 —— 优先挂节点左侧外面；左边没地方再落回右内。
+        const rect = root.getBoundingClientRect();
+        modelPopEl.style.left = (rect.left >= popW + 12) ? (-popW - 8) + "px" : (rail.offsetWidth + 8) + "px";
+        const top = Math.max(34, Math.min(modelSwatchEl.offsetTop - 12, Math.max(34, root.offsetHeight - popH - 10)));
+        modelPopEl.style.top = top + "px";
+    };
+    modelSw.onclick = () => {
+        const open = !modelPopEl.classList.contains("open");
+        modelPopEl.classList.toggle("open", open);
+        modelSw.classList.toggle("on", open);
+        if (open) placeModelPop();
+        persistState();
+    };
+    modelPopEl.querySelector(".x").onclick = () => {
+        modelPopEl.classList.remove("open");
+        modelSw.classList.remove("on");
+        persistState();
+    };
+    railModelsSec.append(modelsHd, modelSw);
+    root.appendChild(modelPopEl);
+    {
+        const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
+        modelSummaryEl.textContent = summary;
+        if (savedState.modelsOpen) {
+            modelPopEl.classList.add("open");
+            modelSw.classList.add("on");
+            requestAnimationFrame(placeModelPop);
+        }
+    }
     const audioModeWidget = widget(node, "audio_mode");
     const audioModeByMode = savedState.audioModeByMode && typeof savedState.audioModeByMode === "object"
         ? { ...savedState.audioModeByMode } : {};

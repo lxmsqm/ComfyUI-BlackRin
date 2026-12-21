@@ -481,7 +481,16 @@ def _inject_adaln_egrid(new_model, dm, lora, adaln, strength):
         comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "h3turbo", wrap)
     for name in adaln:                       # name = "....adaln_proj.linear"
         a = lora[name + ".lora_A.weight"]
-        b = lora[name + ".lora_B.weight"] * strength
+        b = lora[name + ".lora_B.weight"]
+        # 2026-12-22 璃柚：adaln 也认 .alpha（alpha/rank 折进 b 的 scale）
+        _al = lora.get(name + ".alpha")
+        _sc = float(strength)
+        if _al is not None:
+            try:
+                _sc *= float(_al) / float(a.shape[0])
+            except Exception:  # noqa: BLE001
+                pass
+        b = b * _sc
         key = "diffusion_model." + name.rsplit(".linear", 1)[0]
         new_model.add_object_patch(
             key + ".forward",
@@ -552,7 +561,13 @@ def apply_h3_turbo_lora(model, lora, strength=1.0, low_vram=False):
                 for k, v in lora.items()}
     dm = model.model.diffusion_model
     pruned = getattr(dm, "use_adaln_curves", False)
-    modules = sorted({k.rsplit(".lora_", 1)[0] for k in lora})
+    # 2026-12-22 璃柚：只认低秩权重键（.lora_A/B.weight、.lora_down/up.weight）。
+    # 旧写法 `k.rsplit(".lora_", 1)[0]` 对 `.alpha` / `.diff_b` 这类元数据键（不含 ".lora_"）
+    # 会把整串当模块名 → blocks.0.adaln_proj.linear.alpha 混进 adaln 列表 →
+    # _inject_adaln_egrid 取 lora[name + ".lora_A.weight"] KeyError → 整个 H3 路被 except
+    # 吞掉、LoRA 静默不生效（turbo_fusion 4step/8step 那两支中招）。
+    _w_sufs = (".lora_A.weight", ".lora_B.weight", ".lora_down.weight", ".lora_up.weight")
+    modules = sorted({k[:-len(s)] for k in lora for s in _w_sufs if k.endswith(s)})
     new_model = model.clone()
     mode = "merge" if low_vram else "bypass"
 

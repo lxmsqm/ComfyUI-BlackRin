@@ -227,17 +227,37 @@ def _merge_h3_lora_dicts(entries):
     """2026-12-21 璃柚（修法2）：多支 H3 格式 LoRA 合并成一份——同一 module 的低秩对做 rank 拼接：
     down = cat([d1, d2], dim=0)、up = cat([u1*s1, u2*s2], dim=1)（strength 烘进 up）；
     键名沿用归一后的 blocks.* 命名（lora_A=down / lora_B=up）。strength 传 1.0 应用即可。
+
+    2026-12-22 璃柚：alpha/rank 也一并折进 up —— 原来只烘 strength、`.alpha` 被丢掉，合并
+    产物 weights[2]=None → h() 的 scale 恒 1.0；碰到 alpha≠rank 的 lora 强度会偏。`.alpha`
+    键不进合并产物（已经烘进 up）。
     """
     import torch
     from collections import OrderedDict
     per = OrderedDict()
     for lora, strength in entries:
+        # 先收这一支里每个 module 的 alpha（canonical: <mod>.alpha）
+        alphas = {}
+        for k, v in lora.items():
+            kk = k[len("diffusion_model."):] if k.startswith("diffusion_model.") else k
+            if kk.endswith(".alpha"):
+                try:
+                    alphas[kk[:-len(".alpha")]] = float(v)
+                except Exception:  # noqa: BLE001
+                    pass
         for k, v in lora.items():
             kk = k[len("diffusion_model."):] if k.startswith("diffusion_model.") else k
             if kk.endswith(".lora_A.weight"):
                 m = kk[:-len(".lora_A.weight")]
                 d = per.setdefault(m, {"down": [], "up": [], "st": []})
-                d["down"].append(v); d["st"].append(float(strength))
+                sc = float(strength)
+                a = alphas.get(m)
+                if a is not None:
+                    try:
+                        sc *= a / float(v.shape[0])
+                    except Exception:  # noqa: BLE001
+                        pass
+                d["down"].append(v); d["st"].append(sc)
             elif kk.endswith(".lora_B.weight"):
                 m = kk[:-len(".lora_B.weight")]
                 d = per.setdefault(m, {"down": [], "up": [], "st": []})
@@ -344,8 +364,16 @@ def _generic_bypass_apply(model, entries):
             if plain:
                 ups, downs = [], []
                 for a, st in parts:
-                    ups.append(a.weights[0] * st)
-                    downs.append(a.weights[1])
+                    w = a.weights
+                    # 2026-12-22 璃柚：alpha/rank 也折进 up（合并产物 alpha=None → h() 的 scale 恒 1）
+                    sc = float(st)
+                    if w[2] is not None:
+                        try:
+                            sc *= float(w[2]) / float(w[1].shape[0])
+                        except Exception:  # noqa: BLE001
+                            pass
+                    ups.append(w[0] * sc)
+                    downs.append(w[1])
                 w6 = (torch.cat(ups, dim=1), torch.cat(downs, dim=0), None, None, None, None)
                 comb = _wa.LoRAAdapter(parts[0][0].loaded_keys, w6)
                 manager.add_adapter(k, comb, strength=1.0)

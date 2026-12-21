@@ -49,7 +49,7 @@ ASPECTS = {
 DEFAULT_CLIP = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
 DEFAULT_VIDEO_VAE = "minimax_h3_video_vae_fp16.safetensors"
 # 2026-12-22 璃柚：参考视频专用编码器（「视频参考编码」开关打开时用）。文件放 models/vae/ 里。
-REF_VIDEO_TAE_VAE = "taeh3.safetensors"
+REF_VIDEO_TAE_VAE = "taeh3_full.safetensors"
 DEFAULT_AUDIO_VAE = "minimax_h3_audio_vae_fp32.safetensors"
 # 主模型默认优先挑这两个 H3 底模（找到哪个用哪个），否则用列表第一个。
 DEFAULT_UNET_HINTS = ("FeiHou_MiniMax-H3_Remix", "viggle_remake", "DasiwaMinimaxH3")

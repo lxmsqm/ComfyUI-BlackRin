@@ -166,14 +166,82 @@ def _resolve_abs_path(item):
 
 
 def _is_h3_turbo_lora(lora_data):
-    """2026-12-21 璃柚：认 H3 Turbo LoRA——key 带 adaln_proj（H3 独有命名）。"""
+    """2026-12-21 璃柚：认 H3 格式的 LoRA——key 是 blocks.…（turbo 带 adaln_proj，
+    普通 H3 lora 带 diffusion_model. 前缀，归一后也是 blocks.…）。
+    这类 lora 走 H3 bypass/outer-delta 路（保住 int8 GEMM），而非 stock load_lora_for_models。"""
     try:
         for k in lora_data:
-            if "adaln_proj" in k and "lora_" in k:
+            kk = k[len("diffusion_model."):] if k.startswith("diffusion_model.") else k
+            if kk.startswith("blocks.") and "lora_" in kk:
                 return True
     except Exception:  # noqa: BLE001
         pass
     return False
+
+
+def _kohya_to_h3_lora(lora_data, model):
+    """2026-12-21 璃柚（修法1）：kohya 命名（lora_unet_blocks_0_attn_wk.lora_down/up.weight）
+    的 H3 系 LoRA → 转成 H3 命名（blocks.0.attn.wk.lora_A/B.weight），好走 bypass 路。
+    alpha/rank 直接烘进 up（H3 打标的 lora_A/B 无 alpha 键）。用 ComfyUI 的
+    model_lora_keys_unet 取 lora_unet_* → diffusion_model.*.weight 的映射。失败返回 None。
+    """
+    try:
+        import comfy.lora as _cl
+        km = _cl.model_lora_keys_unet(model.model, {})
+    except Exception:  # noqa: BLE001
+        return None
+    out = {}
+    for k, v in lora_data.items():
+        if not k.startswith("lora_unet_"):
+            continue
+        if not (k.endswith(".lora_down.weight") or k.endswith(".lora_up.weight")):
+            continue
+        base = k.rsplit(".lora_", 1)[0]
+        mk = km.get(base)
+        if not mk or not mk.startswith("diffusion_model.") or not mk.endswith(".weight"):
+            continue
+        mod = mk[len("diffusion_model."):-len(".weight")]
+        if k.endswith(".lora_down.weight"):
+            out[mod + ".lora_A.weight"] = v
+        else:
+            up = v
+            a = lora_data.get(base + ".alpha")
+            if a is not None:
+                try:
+                    up = up * (float(a) / float(v.shape[1]))
+                except Exception:  # noqa: BLE001
+                    pass
+            out[mod + ".lora_B.weight"] = up
+    return out if out else None
+
+
+def _merge_h3_lora_dicts(entries):
+    """2026-12-21 璃柚（修法2）：多支 H3 格式 LoRA 合并成一份——同一 module 的低秩对做 rank 拼接：
+    down = cat([d1, d2], dim=0)、up = cat([u1*s1, u2*s2], dim=1)（strength 烘进 up）；
+    键名沿用归一后的 blocks.* 命名（lora_A=down / lora_B=up）。strength 传 1.0 应用即可。
+    """
+    import torch
+    from collections import OrderedDict
+    per = OrderedDict()
+    for lora, strength in entries:
+        for k, v in lora.items():
+            kk = k[len("diffusion_model."):] if k.startswith("diffusion_model.") else k
+            if kk.endswith(".lora_A.weight"):
+                m = kk[:-len(".lora_A.weight")]
+                d = per.setdefault(m, {"down": [], "up": [], "st": []})
+                d["down"].append(v); d["st"].append(float(strength))
+            elif kk.endswith(".lora_B.weight"):
+                m = kk[:-len(".lora_B.weight")]
+                d = per.setdefault(m, {"down": [], "up": [], "st": []})
+                d["up"].append(v)
+    out = {}
+    for m, d in per.items():
+        downs, ups, sts = d["down"], d["up"], d["st"]
+        if not downs or len(downs) != len(ups):
+            continue
+        out[m + ".lora_A.weight"] = torch.cat(downs, dim=0)
+        out[m + ".lora_B.weight"] = torch.cat([u * s for u, s in zip(ups, sts)], dim=1)
+    return out
 
 
 class MultiLoraLoader:
@@ -235,6 +303,7 @@ class MultiLoraLoader:
             return (model, "")
 
         applied = 0
+        h3_pending = []  # 2026-12-21 璃柚：H3 格式的 LoRA 先攒着，循环完再统一应用（多支要合并）
         for lora_item in valid_loras:
             name = lora_item.get("name", "Unknown")
             abs_path = _resolve_abs_path(lora_item)
@@ -250,17 +319,17 @@ class MultiLoraLoader:
 
             try:
                 lora_data = comfy.utils.load_torch_file(abs_path, safe_load=True)
-                if "turbo" in name.lower():
-                    logger.info("MultiLoraLoader: turbo 检测=%s apply_fn=%s keys=%d",
-                                _is_h3_turbo_lora(lora_data), apply_h3_turbo_lora is not None,
-                                len(lora_data) if hasattr(lora_data, "__len__") else -1)
-                if apply_h3_turbo_lora is not None and _is_h3_turbo_lora(lora_data):
-                    # 2026-12-21 璃柚：H3 Turbo 收编路——不能走 load_lora_for_models
-                    # （H3 命名 stock 映射不到 + 51 adaln 只能运行时注入 + int8 fc2 走 outer-delta）
-                    model = apply_h3_turbo_lora(model, lora_data, strength_model,
-                                                low_vram=bool(lora_item.get("low_vram", False)))
-                    applied += 1
-                    logger.info("MultiLoraLoader: 已按 H3 Turbo 路应用 '%s' (model=%.3f)", name, strength_model)
+                if _is_h3_turbo_lora(lora_data):
+                    if apply_h3_turbo_lora is None:
+                        raise RuntimeError("h3_turbo 收编件未加载（apply_h3_turbo_lora is None）")
+                    h3_pending.append((lora_data, strength_model, name))
+                    continue
+                # 2026-12-21 璃柚（修法1）：kohya 命名（lora_unet_*）的也转成 H3 命名走 bypass
+                _conv = _kohya_to_h3_lora(lora_data, model)
+                if _conv is not None:
+                    logger.info("MultiLoraLoader: kohya→H3 命名转换（%d 个 module）→ 走 bypass 路：'%s'",
+                                len(_conv) // 2, name)
+                    h3_pending.append((_conv, strength_model, name))
                     continue
                 model, clip = comfy.sd.load_lora_for_models(
                     model, clip, lora_data, strength_model, strength_clip
@@ -277,6 +346,29 @@ class MultiLoraLoader:
                 import traceback as _tb
                 _tb.print_exc()
                 continue
+
+        # 2026-12-21 璃柚（修法2）：H3 格式多支要合并（rank 拼接）再应用——bypass 的
+        # set_injections("bypass_lora")、fc2 的 _h3turbo_lora 属性都是「同名覆盖」，
+        # 不合并的话多支只剩最后一支生效。
+        if h3_pending:
+            try:
+                if len(h3_pending) == 1:
+                    ld, st, nm = h3_pending[0]
+                    model = apply_h3_turbo_lora(model, ld, st, low_vram=False)
+                    applied += 1
+                    logger.info("MultiLoraLoader: 已按 H3 路（bypass/outer-delta）应用 '%s' (model=%.3f)", nm, st)
+                else:
+                    merged = _merge_h3_lora_dicts([(ld, st) for ld, st, _ in h3_pending])
+                    model = apply_h3_turbo_lora(model, merged, 1.0, low_vram=False)
+                    applied += len(h3_pending)
+                    logger.info(
+                        "MultiLoraLoader: 合并 %d 支 H3 LoRA（rank 拼接）→ 按 H3 路应用：%s",
+                        len(h3_pending), " + ".join(nm for _, _, nm in h3_pending),
+                    )
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"MultiLoraLoader: H3 路应用失败: {e}")
+                import traceback as _tb
+                _tb.print_exc()
 
         trigger_text = loralib.build_trigger_text(valid_loras) if output_triggers else ""
         if output_triggers:

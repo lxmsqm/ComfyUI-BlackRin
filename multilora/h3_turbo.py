@@ -545,6 +545,11 @@ def apply_h3_turbo_lora(model, lora, strength=1.0, low_vram=False):
     bypass 路：158 bypass adapters + 50 int8 fc2 走 outer-delta（int8 GEMM 保住）
     + 51 adaln 运行时注入；low_vram=True 时全走 merge。
     """
+    # 2026-12-21 璃柚：兼容两种 H3 lora key 命名——turbo（blocks.… 无前缀）/ 普通 H3 lora
+    # （diffusion_model.blocks.…）：统一剥掉 diffusion_model. 前缀。
+    if any(k.startswith("diffusion_model.") for k in lora):
+        lora = {(k[len("diffusion_model."):] if k.startswith("diffusion_model.") else k): v
+                for k, v in lora.items()}
     dm = model.model.diffusion_model
     pruned = getattr(dm, "use_adaln_curves", False)
     modules = sorted({k.rsplit(".lora_", 1)[0] for k in lora})

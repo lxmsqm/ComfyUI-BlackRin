@@ -35,6 +35,15 @@ try:
 except ImportError:
     import loralib
 
+# 2026-12-21 璃柚：H3 Turbo LoRA 收编件（原 ComfyUI-MiniMax-H3-Turbo）
+try:
+    from .h3_turbo import apply_h3_turbo_lora
+except Exception:  # noqa: BLE001
+    try:
+        from h3_turbo import apply_h3_turbo_lora
+    except Exception:  # noqa: BLE001
+        apply_h3_turbo_lora = None
+
 # Linux 侧兜底路径（Windows 下走 folder_paths，不会用到这里）
 FALLBACK_LORA_ROOT = "/mnt/AIModels/Aiwork/Comfyui-library/models/loras"
 # ★ 2026-11-22 双系统：Windows 侧同一个物理库的路径。哪边存在扫哪边。
@@ -156,6 +165,17 @@ def _resolve_abs_path(item):
     return None
 
 
+def _is_h3_turbo_lora(lora_data):
+    """2026-12-21 璃柚：认 H3 Turbo LoRA——key 带 adaln_proj（H3 独有命名）。"""
+    try:
+        for k in lora_data:
+            if "adaln_proj" in k and "lora_" in k:
+                return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 class MultiLoraLoader:
     """
     多 LoRA 加载器节点
@@ -230,6 +250,18 @@ class MultiLoraLoader:
 
             try:
                 lora_data = comfy.utils.load_torch_file(abs_path, safe_load=True)
+                if "turbo" in name.lower():
+                    logger.info("MultiLoraLoader: turbo 检测=%s apply_fn=%s keys=%d",
+                                _is_h3_turbo_lora(lora_data), apply_h3_turbo_lora is not None,
+                                len(lora_data) if hasattr(lora_data, "__len__") else -1)
+                if apply_h3_turbo_lora is not None and _is_h3_turbo_lora(lora_data):
+                    # 2026-12-21 璃柚：H3 Turbo 收编路——不能走 load_lora_for_models
+                    # （H3 命名 stock 映射不到 + 51 adaln 只能运行时注入 + int8 fc2 走 outer-delta）
+                    model = apply_h3_turbo_lora(model, lora_data, strength_model,
+                                                low_vram=bool(lora_item.get("low_vram", False)))
+                    applied += 1
+                    logger.info("MultiLoraLoader: 已按 H3 Turbo 路应用 '%s' (model=%.3f)", name, strength_model)
+                    continue
                 model, clip = comfy.sd.load_lora_for_models(
                     model, clip, lora_data, strength_model, strength_clip
                 )
@@ -242,6 +274,8 @@ class MultiLoraLoader:
                 )
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"MultiLoraLoader: 加载 LoRA '{name}' 失败: {e}，跳过该项")
+                import traceback as _tb
+                _tb.print_exc()
                 continue
 
         trigger_text = loralib.build_trigger_text(valid_loras) if output_triggers else ""

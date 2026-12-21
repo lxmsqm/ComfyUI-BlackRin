@@ -43,7 +43,16 @@ FRAME_PER_TOKEN = (1, 4, 4, 4, 4)
 # 2 token 的窗口起点 ≡0）；②SOL 的 cond 段会被整块标成 exact-KV，块内只要
 # 一行不可稀疏整块就跳过不了，所以 pin 越长、段间那些 block 越难稀疏，
 # 每步耗时上升得比线性更快（实测 22 帧 pin 让同长度段慢 2.2 倍）。
-DEFAULT_PIN_FRAMES = 5
+# 2026-12-21 主人定：5 → 22 试一把（社区 H3 Motion Context 的 context_length 推荐 22 帧；
+# 注释里那条「22 帧 pin 每步慢 2.2 倍」是代价，回退 = 把下面这个 22 改回 5）。
+DEFAULT_PIN_FRAMES = 22
+
+# 2026-12-21 璃柚：接续方式开关。
+#   "pinned" = 旧路（尾 token 当 minimax_keyframes 条件块；模型跟着重画，序列多挂一块）；
+#   "masked" = 社区 H3 Motion Context 的 masked hold：尾 token 抄进本段 latent 头 +
+#              noise_mask=0 锁死，不挂 keyframe 条件（不重画，省 cond 块的开销）。
+#   回退 = 改成 "pinned"。
+SEAM_CONT_MODE = "masked"
 # 解码器按 5 个 token（17 帧）一个块铺帧，段间必须保持这个相位。
 PHASE_CYCLE = len(FRAME_PER_TOKEN)
 
@@ -143,6 +152,38 @@ def _tail_keyframe(prev_samples, pin_tokens: int) -> dict:
     }
 
 
+def _masked_hold_latent(latent: dict, prev_export: dict, pin_tokens: int) -> dict:
+    """masked hold：上一段尾 pin_tokens 抄进本段 latent 头，noise_mask=0 锁死。
+
+    2026-12-21 璃柚（学社区 H3 Motion Context 的 masked hold）：模型把这几帧当
+    成品，不重画也不挂 minimax_keyframes 条件块。audio 头同锁（对应 pin_tokens 的
+    音频跨度）。mask：0 = 保持原值，1 = 去噪。
+    """
+    samples = latent["samples"]
+    video, audio = samples.tensors[0], samples.tensors[1]
+    prev_v, prev_a = _av_streams(prev_export)
+    pt = max(0, min(int(pin_tokens), video.shape[2], prev_v.shape[2]))
+    v = video.clone()
+    if pt > 0:
+        v[:, :, :pt] = prev_v[:, :, -pt:]
+    a_len = 0
+    if pt > 0:
+        a_len = min(round(frames_for_tokens(pt) * FRAME_RESCALE),
+                    audio.shape[-1], prev_a.shape[-1])
+    a = audio.clone()
+    if a_len > 0:
+        a[..., :a_len] = prev_a[..., -a_len:]
+    mv = torch.ones((1, 1, v.shape[2], v.shape[3], v.shape[4]),
+                    dtype=torch.float32, device=v.device)
+    if pt > 0:
+        mv[:, :, :pt] = 0.0
+    ma = torch.ones((1, 32, 2, a.shape[-1]), dtype=torch.float32, device=a.device)
+    if a_len > 0:
+        ma[..., :a_len] = 0.0
+    return {"samples": comfy.nested_tensor.NestedTensor((v, a)),
+            "noise_mask": comfy.nested_tensor.NestedTensor((mv, ma))}
+
+
 def _slice_audio(audio: dict | None, start_frame: int, frame_count: int, fps: int = 24) -> dict | None:
     if audio is None or audio.get("waveform") is None:
         return None
@@ -203,12 +244,16 @@ def sample_multi_segment(
         head_tokens = _aligned_head_tokens(guide_frames, accumulated)
         keep_tokens = video_latent_t(visible_frames)
 
-        if prev_export is not None and head_tokens >= pin_tokens:
-            keyframes = list(positive[0][1].get("minimax_keyframes", []))
-            keyframes.append(_tail_keyframe(prev_export, pin_tokens))
-            positive = node_helpers.conditioning_set_values(
-                positive, {"minimax_keyframes": keyframes}
-            )
+        _cont = prev_export is not None and head_tokens >= pin_tokens
+        if _cont:
+            if SEAM_CONT_MODE == "masked":
+                latent = _masked_hold_latent(latent, prev_export, pin_tokens)
+            else:
+                keyframes = list(positive[0][1].get("minimax_keyframes", []))
+                keyframes.append(_tail_keyframe(prev_export, pin_tokens))
+                positive = node_helpers.conditioning_set_values(
+                    positive, {"minimax_keyframes": keyframes}
+                )
 
         noise = _unpack(RandomNoise.execute(int(seed) + index))[0]
         _t_guider = time.perf_counter()
@@ -234,9 +279,11 @@ def sample_multi_segment(
             f"（头部裁 {head_tokens} token、导出 {visible_frames} 帧 / {keep_tokens} token）"
         )
         log.info(
-            "BlackRin 多段采样 %d/%d 完成（头部 %d token，导出 %d token，累加 %d）"
+            "BlackRin 多段采样 %d/%d 完成（%s，头部 %d token，导出 %d token，累加 %d）"
             " · guider %.2fs / 采样 %.2fs / 每步 %.2fs",
-            index + 1, len(conditionings), head_tokens, keep_tokens, accumulated,
+            index + 1, len(conditionings),
+            SEAM_CONT_MODE if _cont else "first", head_tokens,
+            keep_tokens, accumulated,
             _t_sample - _t_guider, _t_done - _t_sample,
             (_t_done - _t_sample) / max(1, len(sigma_t) - 1),
         )

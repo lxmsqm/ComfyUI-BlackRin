@@ -292,6 +292,7 @@ def build_conditioning(
     ref_videos=None,
     ref_video_audios=None,
     ref_audios=None,
+    ref_video_vae=None,
 ):
     """first_frame/last_frame 走 H3 原生 keyframe 机制（永不去噪、每步重注入）。
     """
@@ -389,7 +390,7 @@ def build_conditioning(
         if aligned_count < 5:
             raise ValueError(f"ref_video_{index} is too short after 17n+5 alignment")
         frames = frames[:aligned_count]
-        encoded_video = video_vae.encode(frames)
+        encoded_video = (ref_video_vae or video_vae).encode(frames)   # 2026-12-22 璃柚：「视频参考编码」开关 = 参考视频专用编码器
 
         soundtrack = ref_video_audio_by_ordinal.get(video_ordinal)
         encoded_soundtrack, soundtrack_t = None, 0

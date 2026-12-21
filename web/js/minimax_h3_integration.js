@@ -205,6 +205,7 @@ const DOM_TRANSLATIONS = {
     "Source audio as reference": "源音频作为参考",
     "Reference image model": "参考图模型选择",
     "Reference image zoom": "参考素材放大",
+    "Video reference encode": "视频参考编码",
     "match": "匹配",
     "max": "最大值",
     "must not be below the first-stage megapixels": "不能低于一采百万像素",
@@ -820,7 +821,7 @@ function createPanel(node) {
     for (const name of [
         ...mediaSlots, "task_type", "audio_mode", "audio_denoise_strength",
         "drive_audio_ordinal",
-        "ref_image_size", "ref_image_scale", "gh_state_json",
+        "ref_image_size", "ref_image_scale", "ref_video_tae", "gh_state_json",
         // W4：四个模型 + 宽高比 + 一采折进左栏（模型开关小窗 / 尺寸栏），原生行全部收起
         "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
                 "upscale_megapixels",
@@ -1308,6 +1309,8 @@ function nodeColorToCss(value) {
     addAdvanced("drive_audio_ordinal", t("Drive audio"), driveAudioOrdinalControl);
     addAdvanced("ref_image_size", t("Reference image model"), select("ref_image_size", ["match", "max"]));
     addAdvanced("ref_image_scale", t("Reference image zoom"), number("ref_image_scale", "0.1", "1.0", "5.0"));
+    // 2026-12-22 璃柚：视频参考编码开关 —— 开=参考视频用 TAEH3 编码（快，细节略柔），关=全量 Video VAE
+    addAdvanced("ref_video_tae", t("Video reference encode"), check("ref_video_tae"));
     // Second-stage sizing. The aspect always follows the first stage, so only
     // the target budget is exposed; the upscale node downstream reads the
     // emitted width/height. Disabling the second pass is done by bypassing
@@ -1629,8 +1632,8 @@ function nodeColorToCss(value) {
             driveAudioOrdinalControl.value = String(next);
         }
         const visible = state.mode === "text_keyframes"
-            ? ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale"]
-            : ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "drive_audio_ordinal"];
+            ? ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "ref_video_tae"]
+            : ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "ref_video_tae", "drive_audio_ordinal"];
         for (const [name, row] of advancedRows) {
             const isVisible = visible.includes(name);
             row.hidden = !isVisible;
@@ -4502,7 +4505,7 @@ function nodeColorToCss(value) {
                 "main_mode", "prompt", "task_type", ...mediaSlots,
                 "audio_mode", "audio_denoise_strength",
                 "drive_audio_ordinal", "ref_image_size", "ref_image_scale",
-                "gh_state_json",
+                "ref_video_tae", "gh_state_json",
                 "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
                 "upscale_megapixels",
             ]) hideWidget(widget(node,n));

@@ -222,7 +222,7 @@ def _interp_egrid(unique_t, E, device, dtype):
     return torch.stack(rows).to(dtype)                               # [M, 2688]
 
 
-def _make_adaln_forward(base, a, b, shared, table=None, egrid=None):
+def _make_adaln_forward(base, a, b, shared, table=None, egrid=None, db=None):
     """Curve-mode adaln injection as a *forward-attribute* patch: returns a
     replacement AdalnProj.forward that adds B @ A @ silu(t_emb) to the projection
     before the reference view/chunk. Installed via add_object_patch on the
@@ -257,11 +257,21 @@ def _make_adaln_forward(base, a, b, shared, table=None, egrid=None):
         if st is None:
             st = shared.get("silu_temb")                  # legacy _unique_t path
 
-        if st is not None and st.shape[0] == x.shape[0]:
+        # 2026-12-22 璃柚：adaln lora 有两种口径 ——
+        #   · v4 turbo 型：A 是 [r, 2688]（吃 silu(t_emb)，要用 bundled E-grid 插出 2688 维）→ 走 st
+        #   · fusion 型：  A 是 [r, 8]，直接吃曲线输出 t_emb（本模型 adaln 输入就是 8 维）→ 走 t_emb
+        #     （turbo_fusion 4/8step 就是这型：a [32,8] @ t_emb.T；它另带 diff_b 偏置）
+        sv = None
+        if a.shape[1] == t_emb.shape[1]:
+            sv = t_emb.to(x.device, x.dtype)
+        elif st is not None and st.shape[0] == x.shape[0] and st.shape[1] == a.shape[1]:
+            sv = st.to(x.device, x.dtype)
+        if sv is not None and sv.shape[0] == x.shape[0]:
             av = a.to(x.device, x.dtype)
             bv = b.to(x.device, x.dtype)
-            sv = st.to(x.device, x.dtype)
             x = x + (bv @ (av @ sv.T)).T                              # [M, out]
+        if db is not None:
+            x = x + db.to(x.device, x.dtype)
         x = x.view(x.shape[0] * base.modalities, base.expand * base.hidden)
         return x.chunk(base.expand, dim=-1)
 
@@ -491,10 +501,12 @@ def _inject_adaln_egrid(new_model, dm, lora, adaln, strength):
             except Exception:  # noqa: BLE001
                 pass
         b = b * _sc
+        _db = lora.get(name + ".diff_b")   # fusion 型 adaln 的偏置 delta（已含 alpha/r，只乘 strength）
         key = "diffusion_model." + name.rsplit(".linear", 1)[0]
         new_model.add_object_patch(
             key + ".forward",
-            _make_adaln_forward(new_model.get_model_object(key), a, b, shared, tt, E))
+            _make_adaln_forward(new_model.get_model_object(key), a, b, shared, tt, E,
+                                db=None if _db is None else _db * float(strength)))
 
 
 def _add_dbg_wrapper(new_model, dm, tag, mode):

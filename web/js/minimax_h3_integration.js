@@ -811,6 +811,7 @@ function createPanel(node) {
     const previousOnRemoved = node.onRemoved;
     node.onRemoved = function(...args) {
         clearInterval(widthGuard);
+        modelPopEl?.remove();   // 2026-12-22 璃柚：浮层挂在 document.body，删节点时要带走
         return previousOnRemoved?.apply(this, args);
     };
     const baseComputeSize = node.computeSize.bind(node);
@@ -1438,7 +1439,7 @@ function nodeColorToCss(value) {
         modelSummaryEl = make("span"); modelSummaryEl.className = "cur";
         modelSw.append(track, label, modelSummaryEl);
     }
-    modelPopEl = make("div"); modelPopEl.className = "ghh3-mpop";
+    modelPopEl = make("div"); modelPopEl.className = "ghh3-mpop"; modelPopEl.style.position = "fixed"; modelPopEl.style.zIndex = "10060";
     {
         const ttl = make("div"); ttl.className = "ttl";
         ttl.append(document.createTextNode(`⚙ ${t("Model selection")} · ${modelFields.length}`));
@@ -1468,19 +1469,19 @@ function nodeColorToCss(value) {
     }
     const placeModelPop = () => {
         if (!modelPopEl || !modelSwatchEl) return;
+        // 2026-12-22 璃柚：浮层挂 document.body + position:fixed（挂 root 会被节点容器裁掉），
+        // 用视口坐标定位：优先开在开关左侧（向节点外），左边放不下就贴右侧，再不行贴下方；全程夹在视口内。
         const popW = modelPopEl.offsetWidth || 280;
-        const popH = modelPopEl.offsetHeight || 240;
-        if (root.classList.contains("ghh3-narrow")) {
-            // 窄屏：浮层贴着开关正下方，水平钳在面板内
-            const left = Math.max(6, Math.min(modelSwatchEl.offsetLeft, root.offsetWidth - popW - 6));
-            modelPopEl.style.left = left + "px";
-            modelPopEl.style.top = (modelSwatchEl.offsetTop + modelSwatchEl.offsetHeight + 5) + "px";
-            return;
-        }
-        // 2026-12-22 璃柚：浮层向节点「外」开 —— 优先挂节点左侧外面；左边没地方再落回右内。
-        const rect = root.getBoundingClientRect();
-        modelPopEl.style.left = (rect.left >= popW + 12) ? (-popW - 8) + "px" : (rail.offsetWidth + 8) + "px";
-        const top = Math.max(34, Math.min(modelSwatchEl.offsetTop - 12, Math.max(34, root.offsetHeight - popH - 10)));
+        const popH = modelPopEl.offsetHeight || 300;
+        const r = modelSwatchEl.getBoundingClientRect();
+        const vw = window.innerWidth, vh = window.innerHeight;
+        let left = r.left - popW - 8;
+        if (left < 4) left = r.right + 8;
+        if (left + popW > vw - 4) left = Math.max(4, vw - popW - 4);
+        let top = r.top - 10;
+        if (top + popH > vh - 4) top = Math.max(4, vh - popH - 4);
+        top = Math.max(4, top);
+        modelPopEl.style.left = left + "px";
         modelPopEl.style.top = top + "px";
     };
     modelSw.onclick = () => {
@@ -1496,7 +1497,7 @@ function nodeColorToCss(value) {
         persistState();
     };
     railModelsSec.append(modelsHd, modelSw);
-    root.appendChild(modelPopEl);
+    document.body.appendChild(modelPopEl);   // 2026-12-22 璃柚：挂 body（position:fixed）否则被节点容器裁掉
     {
         const summary = String(widget(node, "unet_name")?.value || widget(node, "clip_name")?.value || "") || "—";
         modelSummaryEl.textContent = summary;

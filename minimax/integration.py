@@ -715,16 +715,15 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                     optional=True,
                     extra_dict={"hidden": True},
                 ),
-                # 2026-12-22 璃柚：「视频参考编码」开关（由前端面板画成开关，原生 widget 隐藏）。
-                # 开 = 只把 ref_video_* 的 VAE encode 换成 TAEH3（taeh3.safetensors，models/vae/）；
-                # 关 = 沿用 video_vae_name（全量 Video VAE）。参考图 / 首尾帧 / 最终解码都不受影响。
-                io.Boolean.Input(
-                    "ref_video_tae",
-                    default=False,
+                # 2026-12-22 璃柚：「视频参考编码」= 参考视频专用编码器的下拉（选 models/vae 里的 VAE 文件；
+                # 第一项 (关闭) = 走全量 Video VAE）。只把 ref_video_* 的 encode 换成所选编码器；
+                # 参考图 / 首尾帧 / 最终解码都不受影响。
+                io.Combo.Input(
+                    "ref_video_vae_name",
+                    options=["(关闭)"] + folder_paths.get_filename_list("vae"),
+                    default="(关闭)",
                     display_name="视频参考编码",
-                    label_on="TAEH3",
-                    label_off="关闭",
-                    tooltip="打开：参考视频用 TAEH3 编码（编码快 6~9 倍，细节略柔）；关闭：用全量 Video VAE（当前行为）。只影响参考视频的编码。",
+                    tooltip="参考视频专用编码器：选 taeh3_full.safetensors = TAEH3（编码快 6~9 倍、细节略柔）；(关闭) = 全量 Video VAE。只影响参考视频的编码。",
                 ),
             ],
             # A private socket type keeps the adapter as the only compatible
@@ -740,7 +739,7 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                 task_type, audio_mode, audio_denoise_strength,
                 drive_audio_ordinal, ref_image_scale, ref_image_size,
                 gh_state_json="",
-                upscale_megapixels=1.0, segments_json="", unet_name="", ref_video_tae=False):
+                upscale_megapixels=1.0, segments_json="", unet_name="", ref_video_vae_name="(关闭)"):
         # ComfyUI can replay an older hidden-widget snapshot as the literal
         # string "(none)". T8 treats this control as an int, with 0 disabling
         # remapping, so normalize it before calling the shared conditioning.
@@ -946,16 +945,19 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
         clip = _cached_clip(clip_name)
         video_vae = nodes.VAELoader().load_vae(video_vae_name)[0]
         audio_vae = nodes.VAELoader().load_vae(audio_vae_name)[0]
-        # 2026-12-22 璃柚：「视频参考编码」开关 —— 开了且确实有参考视频，才加载 TAEH3（小号 VAE）；
+        # 2026-12-22 璃柚：「视频参考编码」下拉 —— 选了 VAE 且确实有参考视频，才加载它当参考视频专用编码器；
         # 只用于 ref_video_* 的 encode（conditioning 的 ref_video_vae），图/首尾帧/decode 都不动。
         ref_video_vae = None
-        if ref_video_tae and ref_videos:
+        _ref_vae_name = str(ref_video_vae_name or "").strip()
+        if _ref_vae_name in ("(关闭)", "(none)"):
+            _ref_vae_name = ""
+        if _ref_vae_name and ref_videos:
             try:
-                ref_video_vae = nodes.VAELoader().load_vae(REF_VIDEO_TAE_VAE)[0]
-                logging.info("BlackRin H3：视频参考编码 = TAEH3（%s）", REF_VIDEO_TAE_VAE)
+                ref_video_vae = nodes.VAELoader().load_vae(_ref_vae_name)[0]
+                logging.info("BlackRin H3：视频参考编码 = %s", _ref_vae_name)
             except Exception as _e:  # noqa: BLE001
                 logging.warning(
-                    "BlackRin H3：TAEH3（%s）加载失败：%s → 回退全量 Video VAE", REF_VIDEO_TAE_VAE, _e)
+                    "BlackRin H3：参考视频编码器 %s 加载失败：%s → 回退全量 Video VAE", _ref_vae_name, _e)
                 ref_video_vae = None
 
         if main_mode == "text_keyframes":

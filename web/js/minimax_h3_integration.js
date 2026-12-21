@@ -278,7 +278,7 @@ const DOM_TRANSLATIONS = {
     "No free ref_image slot": "\u6ca1\u6709\u7a7a\u95f2\u7684 ref_image \u69fd\u4f4d\u4e86",
     "Trim audio": "裁剪音频",
     "Trim video": "裁剪视频",
-  "Trim video / fps / resolution": "裁剪 / 帧率 / 分辨率",
+  "Trim video / resolution": "裁剪 / 分辨率",
     "Video clip range": "视频取用区间",
     "Upload fps": "上传帧率",
     "Upload resolution": "上传分辨率",
@@ -3333,16 +3333,7 @@ function nodeColorToCss(value) {
         const endInput = make("input"); endInput.type = "number"; endInput.min = "0"; endInput.step = "0.1";
         const inputRow = (label, input) => { const row = make("label"); row.append(make("span", {}, t(label)), input); inputs.appendChild(row); return input; };
         inputRow("Start", startInput); inputRow("End", endInput);
-        // 上传帧率：决定参考视频喂给编码器的帧数 = 编码时间与采样算力
-        const fpsSelect = make("select");
-        [24, 16, 12, 8, 6, 4, 2].forEach(value => {
-            const option = make("option", null, `${value} fps`);
-            option.value = String(value);
-            fpsSelect.appendChild(option);
-        });
-        fpsSelect.style.cssText = "width:92px;box-sizing:border-box;background:#1d2b36;color:#dce7ee;border:1px solid #3a4d5b;border-radius:4px;padding:4px 6px;font:12px Arial,sans-serif";
-        const fpsRow = make("label"); fpsRow.append(make("span", {}, t("Upload fps")), fpsSelect);
-        inputs.appendChild(fpsRow);
+        // 2026-12-22 璃柚：上传帧率下拉已删（实测 12fps 丢细节、质量差）→ 一律 24fps（后端也不再读 refFps）
         /* BlackRinRemake video-scale v1 */
         // 上传分辨率：源文件只在解码阶段吃内存与时间（编码前已按画布预算缩放），
         // 所以压缩副本不影响画质，只让解码更轻。留空=原始分辨率。
@@ -3374,8 +3365,8 @@ function nodeColorToCss(value) {
                 : `  Multi-segment (${brGroups.length} groups): this start is the timeline origin; each group takes its own slice in order.`)
             : "";
         const hint = make("div", {}, (isChineseLocale()
-            ? "拖动下方两个把手选择要用到的那一段；播放器可用来确认内容。参考视频自带的音轨会跟着同区间一起切。「上传帧率」决定实际送入编码器的帧数——调低能省编码时间与采样算力。"
-            : "Drag the handles to pick the segment; the player confirms content. The clip's own audio follows the same range. Upload fps sets how many frames reach the encoder — lower saves encode time and sampling cost.") + multiHint);
+            ? "拖动下方两个把手选择要用到的那一段；播放器可用来确认内容。参考视频自带的音轨会跟着同区间一起切（参考视频按 24fps 送编码）。"
+            : "Drag the handles to pick the segment; the player confirms content. The clip's own audio follows the same range. Reference video always goes to the encoder at 24 fps.") + multiHint);
         hint.className = "ghh3-trim-hint"; dialog.appendChild(hint);
         const actions = make("div"); actions.className = "ghh3-trim-actions";
         const cancel = make("button", {}, t("Cancel"));
@@ -3405,15 +3396,13 @@ function nodeColorToCss(value) {
             startBox.value.textContent = `${formatAudioMediaTime(start)}s`;
             endBox.value.textContent = `${formatAudioMediaTime(end)}s`;
             lengthBox.value.textContent = `${formatAudioMediaTime(end - start)}s`;
-            const fps = Math.max(1, Number(fpsSelect.value) || 24);
-            const uploaded = Math.max(5, Math.round((end - start) * fps));
+            const uploaded = Math.max(5, Math.round((end - start) * 24));
             framesHint.textContent = isChineseLocale()
-                ? `上传 ${uploaded} 帧（${fps}fps）`
-                : `${uploaded} frames uploaded @${fps}fps`;
+                ? `上传 ${uploaded} 帧（24fps）`
+                : `${uploaded} frames uploaded @24fps`;
             if (document.activeElement !== startInput) startInput.value = start.toFixed(2);
             if (document.activeElement !== endInput) endInput.value = end.toFixed(2);
         };
-        fpsSelect.onchange = paint;
         const applyDrag = (which, event) => {
             if (!duration) return;
             const rect = track.getBoundingClientRect();
@@ -3493,8 +3482,7 @@ function nodeColorToCss(value) {
             entry.trimStart = trimmed ? start : 0;
             entry.trimEnd = trimmed ? end : null;
             entry.originalDuration = duration;
-            const fps = Math.max(1, Number(fpsSelect.value) || 24);
-            entry.refFps = fps === 24 ? undefined : fps;
+            delete entry.refFps;   // 2026-12-22 璃柚：帧率档位已删，一律 24fps（清掉老工作流残留值）
             media.set(slot, entry);
             persistState();
             close();
@@ -3503,10 +3491,6 @@ function nodeColorToCss(value) {
         video.onloadedmetadata = () => {
             duration = Number.isFinite(video.duration) ? video.duration : 0;
             if (duration <= 0) { framesHint.textContent = "无法读取视频时长"; return; }
-            const savedFps = Number(entry.refFps) || 24;
-            if ([...fpsSelect.options].some(option => Number(option.value) === savedFps)) {
-                fpsSelect.value = String(savedFps);
-            }
             const savedStart = Number(entry.trimStart) || 0;
             const savedEnd = Number(entry.trimEnd);
             // 没存过选区就默认用整条视频：参考素材不该被节点时长悄悄截短。
@@ -4043,7 +4027,7 @@ function nodeColorToCss(value) {
         if (slot === aspectAnchorSlot()) { item.classList.add("br-aspect-anchor"); item.title = "首图：决定画布长宽比"; }
         const reorderIndicator = make("div", {}, "✥"); reorderIndicator.className = "ghh3-reorder-indicator"; item.appendChild(reorderIndicator);
         if (entry.kind === "image") { const img = make("img"); img.src = fileUrl(entry.name); img.draggable = false; item.appendChild(img); }
-        else if (entry.kind === "video") { const video = make("video"); video.src = fileUrl(entry.name); video.muted = !!entry.muted; video.preload = "metadata"; video.draggable = false; item.appendChild(video); const play = make("button", {}, "▶"); play.className = "ghh3-play"; play.onclick = e => { e.stopPropagation(); video.muted = !!entry.muted; video.paused ? video.play() : video.pause(); }; item.appendChild(play); const clipTrim = make("button", {}, "✂"); clipTrim.className = "ghh3-video-trim-button"; clipTrim.title = t("Trim video / fps / resolution"); clipTrim.onclick = e => { e.stopPropagation(); openVideoTrimEditor(slot, entry); }; item.appendChild(clipTrim); if (entry.trimEnd > entry.trimStart || (Number(entry.refFps) || 24) !== 24) { const range = entry.trimEnd > entry.trimStart ? `${formatAudioMediaTime(entry.trimStart)}-${formatAudioMediaTime(entry.trimEnd)}s` : ""; const fps = (Number(entry.refFps) || 24) !== 24 ? ` ${Number(entry.refFps)}fps` : ""; item.appendChild(make("div", {}, `${range}${fps}`.trim())).className = "ghh3-trim-range-badge"; } }
+        else if (entry.kind === "video") { const video = make("video"); video.src = fileUrl(entry.name); video.muted = !!entry.muted; video.preload = "metadata"; video.draggable = false; item.appendChild(video); const play = make("button", {}, "▶"); play.className = "ghh3-play"; play.onclick = e => { e.stopPropagation(); video.muted = !!entry.muted; video.paused ? video.play() : video.pause(); }; item.appendChild(play); const clipTrim = make("button", {}, "✂"); clipTrim.className = "ghh3-video-trim-button"; clipTrim.title = t("Trim video / resolution"); clipTrim.onclick = e => { e.stopPropagation(); openVideoTrimEditor(slot, entry); }; item.appendChild(clipTrim); if (entry.trimEnd > entry.trimStart) { const range = `${formatAudioMediaTime(entry.trimStart)}-${formatAudioMediaTime(entry.trimEnd)}s`; item.appendChild(make("div", {}, range)).className = "ghh3-trim-range-badge"; } }
         else {
             item.appendChild(make("div", { height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#8ea3b4", fontSize: "22px" }, "♫"));
             const audio = new Audio(fileUrl(entry.name));

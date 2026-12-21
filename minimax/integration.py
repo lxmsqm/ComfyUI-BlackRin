@@ -776,7 +776,8 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
         ref_video_1, ref_video_2, ref_video_3 = (media_values[f"ref_video_{i}"] for i in range(1, 4))
         ref_audio_1, ref_audio_2, ref_audio_3 = (media_values[f"ref_audio_{i}"] for i in range(1, 4))
         trim_ranges = _serialized_trim_ranges(gh_state_json)
-        video_fps = _serialized_media_numbers(gh_state_json, "refFps", 1.0, 60.0)
+        # 2026-12-22 璃柚：上传帧率档位已删（实测 12fps 丢细节）→ 固定 24fps；老 gh_state 里残留的 refFps 不再读
+        video_fps = {}
         # 参考生视频模式（all_reference）根本不用首/末帧，历史残留的槽值不该拖垮任务
         wants_keyframes = str(main_mode or "").strip().lower() != "all_reference"
         if not wants_keyframes and (first_frame or last_frame):

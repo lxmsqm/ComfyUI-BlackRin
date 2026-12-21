@@ -4,6 +4,7 @@ import ast
 import inspect
 import logging
 import math
+import time
 from pathlib import Path
 
 import torch
@@ -361,7 +362,10 @@ def build_conditioning(
     real_ref_blocks: list[dict] = []
     video_labels: list[str] = []
     audio_labels: list[str] = []
+    _t_all0 = time.perf_counter()          # 2026-12-22 璃柚：条件编码分段计时
+    _t_img = _t_vid = 0.0
 
+    _t_img0 = time.perf_counter()
     for image_ordinal, image in ref_image_entries:
         resized, ref_width, ref_height = _resize_reference_image(image, width, height, ref_image_size, ref_image_zoom)
         encoded = video_vae.encode(resized)
@@ -376,6 +380,8 @@ def build_conditioning(
         )
         picture_labels.append(f"ref_image_{image_ordinal}")
 
+    _t_img = time.perf_counter() - _t_img0
+    _t_vid0 = time.perf_counter()
     for index, (video_ordinal, frames) in enumerate(ref_video_entries, 1):
         if frames.ndim != 4 or frames.shape[0] < 5:
             raise ValueError(f"ref_video_{index} must contain at least 5 IMAGE frames")
@@ -418,6 +424,8 @@ def build_conditioning(
             }
         )
         video_labels.append(f"ref_video_{video_ordinal}")
+
+    _t_vid = time.perf_counter() - _t_vid0
 
     encoded_source = None
     if drive_audio is not None:
@@ -502,7 +510,9 @@ def build_conditioning(
         refs = []
         tokens = clip.tokenize(packed_prompt, images=keyframe_images)
 
+    _t_clip0 = time.perf_counter()
     conditioning = clip.encode_from_tokens_scheduled(tokens)
+    _t_clip = time.perf_counter() - _t_clip0
     values = {}
     if keyframes:
         values.update({"minimax_keyframes": keyframes, "minimax_frame_count": frame_count})
@@ -517,4 +527,10 @@ def build_conditioning(
         latent = replace_audio_latent(latent, encoded_source, audio_denoise_strength)
 
     output_audio = final_audio if final_audio is not None else drive_audio
+    logging.info(
+        "BlackRin H3 条件计时：参考图 %.1fs | 参考视频 %.1fs（编码器 %s）| VLM %.1fs | 合计 %.1fs",
+        _t_img, _t_vid,
+        "TAEH3" if ref_video_vae is not None else "全量VAE",
+        _t_clip, time.perf_counter() - _t_all0,
+    )
     return conditioning, latent, output_audio

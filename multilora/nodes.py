@@ -255,9 +255,33 @@ def _merge_h3_lora_dicts(entries):
 def _is_h3_model(model):
     """2026-12-21 璃柚：是不是 H3 模型（只有它要 adaln 注入 / int8 fc2 outer-delta 特例）。"""
     try:
-        return type(model.model).__name__ in ("MiniMaxH3", "MiniMaxH3Image")
+        return any(c.__name__ in ("MiniMaxH3", "MiniMaxH3Image")
+                   for c in type(model.model).__mro__)
     except Exception:  # noqa: BLE001
         return False
+
+
+def _clear_h3turbo_fc2_attrs(model):
+    """2026-12-22 璃柚：清掉 module 上的 `_h3turbo_lora`（H3 int8 fc2 outer-delta 的 delta）。
+
+    模块对象跨 prompt 复用 → 上一把挂上的 delta 不清的话，把 turbo 从 stack 里拿掉后它
+    还在生效。（想过挂 injection 的 eject 回调来清——不能用：AutoPatcherEjector 在
+    加载权重时会 eject→再 inject，eject 清掉就回不来了。）
+    """
+    try:
+        dm = model.model.diffusion_model
+        n = 0
+        for m in dm.modules():
+            if hasattr(m, "_h3turbo_lora"):
+                try:
+                    delattr(m, "_h3turbo_lora")
+                    n += 1
+                except Exception:  # noqa: BLE001
+                    pass
+        if n:
+            logger.info("MultiLoraLoader: 清掉 %d 个 module 上的旧 _h3turbo_lora（本轮无 H3 路 LoRA）", n)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _generic_bypass_apply(model, entries):
@@ -395,6 +419,8 @@ class MultiLoraLoader:
             valid_loras.append(item)
 
         if not valid_loras:
+            if _is_h3_model(model):
+                _clear_h3turbo_fc2_attrs(model)
             return (model, "")
 
         applied = 0
@@ -487,6 +513,10 @@ class MultiLoraLoader:
                         applied += 1
                     except Exception as e2:  # noqa: BLE001
                         logger.warning(f"MultiLoraLoader: 回落 stock 也失败 '{nm}': {e2}")
+
+        # 2026-12-22 璃柚：H3 模型但本轮没有走 H3 路的 LoRA → 清掉上一把残留的 fc2 delta
+        if _is_h3_model(model) and not h3_pending:
+            _clear_h3turbo_fc2_attrs(model)
 
         trigger_text = loralib.build_trigger_text(valid_loras) if output_triggers else ""
         if output_triggers:

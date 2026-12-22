@@ -219,6 +219,61 @@ async def list_input_media(request):
     return web.json_response({"dir": rel, "dirs": dirs[:500], "files": files[:4000]})
 
 
+async def trim_reference_video(request):
+    """2026-12-22 璃柚：按选区把参考视频物理剪成副本（<stem>_cut_<start>-<end>.mp4）——
+    省掉 VideoFromFile 全片解码（30s→5s 省 ~80% decode）。前端 ✂「保存」时自动调（仅当选区是子区间）。"""
+    try:
+        payload = await request.json()
+    except Exception:
+        return web.json_response({"error": "请求体不是合法 JSON"}, status=400)
+    if not isinstance(payload, dict):
+        return web.json_response({"error": "请求体不是合法 JSON"}, status=400)
+    name = str(payload.get("name") or "").strip()
+    try:
+        start = float(payload.get("start") or 0.0)
+        end = float(payload.get("end") or 0.0)
+    except (TypeError, ValueError):
+        return web.json_response({"error": "start/end 不是数字"}, status=400)
+    if not name:
+        return web.json_response({"error": "缺少文件名"}, status=400)
+    if end <= start:
+        return web.json_response({"error": "选区为空"}, status=400)
+    try:
+        source_path = folder_paths.get_annotated_filepath(name)
+    except Exception:
+        source_path = None
+    if not source_path or not os.path.isfile(source_path):
+        return web.json_response({"error": f"找不到源视频: {name}"}, status=404)
+
+    stem = os.path.splitext(os.path.basename(source_path))[0]
+    tag = f"{start:.2f}-{end:.2f}".replace(".", "_")
+    output_path = os.path.join(os.path.dirname(source_path), f"{stem}_cut_{tag}.mp4")
+    cached = os.path.isfile(output_path) and os.path.getmtime(output_path) >= os.path.getmtime(source_path)
+    if not cached:
+        args = [
+            _ffmpeg_path(), "-y", "-hide_banner", "-loglevel", "error",
+            "-ss", f"{start:.3f}", "-i", source_path, "-t", f"{end - start:.3f}",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+            "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output_path,
+        ]
+        code, err = await _ffmpeg_capture(*args)
+        if code != 0 or not os.path.isfile(output_path):
+            LOG.warning("参考视频裁剪失败: %s", err[-400:])
+            if os.path.isfile(output_path):
+                try:
+                    os.remove(output_path)
+                except OSError:
+                    pass
+            return web.json_response({"error": f"ffmpeg 裁剪失败: {err[-300:]}"}, status=500)
+    size = await _probe_size(output_path) or (0, 0)
+    return web.json_response({
+        "name": _relative_input_name(output_path),
+        "start": start, "end": end, "duration": end - start,
+        "width": size[0], "height": size[1],
+        "bytes": os.path.getsize(output_path), "cached": cached,
+    })
+
+
 def register_video_tool_routes() -> bool:
     global _ROUTES_REGISTERED
     if _ROUTES_REGISTERED:
@@ -228,6 +283,7 @@ def register_video_tool_routes() -> bool:
         return False
     instance.routes.post("/blackrin/minimax-h3/video/compress")(compress_reference_video)
     instance.routes.get("/blackrin/minimax-h3/input-media")(list_input_media)
+    instance.routes.post("/blackrin/minimax-h3/video/trim")(trim_reference_video)
     _ROUTES_REGISTERED = True
     return True
 

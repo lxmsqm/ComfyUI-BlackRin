@@ -217,6 +217,7 @@ const DOM_TRANSLATIONS = {
     "Upload new file…": "上传新文件…",
     "Loading…": "加载中…",
     "Up": "上一级",
+    "Trimming…": "裁剪中…",
     "Face mosaic": "人脸打码",
     "Mosaic": "打码",
     "TAEH3 (built-in)": "TAEH3（内置）",
@@ -3506,11 +3507,35 @@ function nodeColorToCss(value) {
             // 文件名可能已经换成压缩副本：隐藏输入槽必须同步，否则执行时仍读源文件
             setMediaWidget(node, slot, entry.name);
             const trimmed = end - start > minSelection && (start > 0.001 || end < duration - 0.001);
-            entry.trimStart = trimmed ? start : 0;
-            entry.trimEnd = trimmed ? end : null;
             entry.originalDuration = duration;
             delete entry.refFps;   // 2026-12-22 璃柚：帧率档位已删，一律 24fps（清掉老工作流残留值）
             if (faceMosaicBox.checked) entry.faceMosaic = true; else delete entry.faceMosaic;
+            if (trimmed) {
+                // 2026-12-22 璃柚：选了子区间 → 物理剪一份副本（解码只解剪后那段，省 decode）。
+                // 失败就退回原来的「非破坏裁剪」（只存 trimStart/trimEnd）。
+                let trimmedOk = false;
+                save.disabled = true; cancel.disabled = true;
+                const savedLabel = save.textContent; save.textContent = t("Trimming…");
+                try {
+                    const resp = await fetch("/blackrin/minimax-h3/video/trim", {
+                        method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ name: entry.name, start, end }),
+                    });
+                    const data = await resp.json().catch(() => ({}));
+                    if (!resp.ok || !data?.name) throw new Error(data?.error || `HTTP ${resp.status}`);
+                    entry.refTrimFrom = entry.name;
+                    entry.name = data.name;
+                    entry.trimStart = 0; entry.trimEnd = null;
+                    trimmedOk = true;
+                } catch (error) {
+                    console.warn("[MiniMax H3 Integration] trim copy failed:", error);
+                }
+                save.textContent = savedLabel; save.disabled = false; cancel.disabled = false;
+                if (!trimmedOk) { entry.trimStart = start; entry.trimEnd = end; }
+            } else {
+                entry.trimStart = 0; entry.trimEnd = null;
+            }
+            setMediaWidget(node, slot, entry.name);
             media.set(slot, entry);
             persistState();
             close();

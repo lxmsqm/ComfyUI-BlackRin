@@ -218,6 +218,8 @@ const DOM_TRANSLATIONS = {
     "Loading…": "加载中…",
     "Up": "上一级",
     "Trimming…": "裁剪中…",
+    "Start = playhead": "开始=当前帧",
+    "End = playhead": "结束=当前帧",
     "Face mosaic": "人脸打码",
     "Mosaic": "打码",
     "TAEH3 (built-in)": "TAEH3（内置）",
@@ -3355,6 +3357,10 @@ function nodeColorToCss(value) {
         const endInput = make("input"); endInput.type = "number"; endInput.min = "0"; endInput.step = "0.1";
         const inputRow = (label, input) => { const row = make("label"); row.append(make("span", {}, t(label)), input); inputs.appendChild(row); return input; };
         inputRow("Start", startInput); inputRow("End", endInput);
+        // 2026-12-22 璃柚：把播放器当前时间一键设为 开始/结束（选任意中段更顺手）
+        const markStartBtn = make("button", {}, t("Start = playhead")); markStartBtn.type = "button"; markStartBtn.className = "ghh3-trim-sync";
+        const markEndBtn = make("button", {}, t("End = playhead")); markEndBtn.type = "button"; markEndBtn.className = "ghh3-trim-sync";
+        inputs.append(markStartBtn, markEndBtn);
         // 2026-12-22 璃柚：上传帧率下拉已删（实测 12fps 丢细节、质量差）→ 一律 24fps（后端也不再读 refFps）
         /* BlackRinRemake video-scale v1 */
         // 上传分辨率：源文件只在解码阶段吃内存与时间（编码前已按画布预算缩放），
@@ -3458,6 +3464,8 @@ function nodeColorToCss(value) {
         bindHandle(handleEnd, "end");
         startInput.onchange = () => { clampRange(Number(startInput.value) || 0, end); paint(); };
         endInput.onchange = () => { clampRange(start, Number(endInput.value) || 0); paint(); };
+        markStartBtn.onclick = () => { clampRange(Math.max(0, Math.min(Number(video.currentTime) || 0, end - minSelection)), end); paint(); };
+        markEndBtn.onclick = () => { clampRange(start, Math.max(start + minSelection, Number(video.currentTime) || 0)); paint(); };
         syncDuration.onclick = () => {
             const target = Math.max(0, Number(durationWidget?.value) || 5);
             if (duration <= target) clampRange(0, duration);

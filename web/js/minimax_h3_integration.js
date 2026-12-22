@@ -208,6 +208,8 @@ const DOM_TRANSLATIONS = {
     "Video reference encode": "视频参考编码",
     "Off (full Video VAE)": "关闭（全量 Video VAE）",
     "Face mosaic in reference video": "参考视频人脸打码",
+    "Face mosaic": "人脸打码",
+    "Mosaic": "打码",
     "TAEH3 (built-in)": "TAEH3（内置）",
     "match": "匹配",
     "max": "最大值",
@@ -826,7 +828,7 @@ function createPanel(node) {
     for (const name of [
         ...mediaSlots, "task_type", "audio_mode", "audio_denoise_strength",
         "drive_audio_ordinal",
-        "ref_image_size", "ref_image_scale", "ref_video_vae_name", "ref_video_face_mosaic", "gh_state_json",
+        "ref_image_size", "ref_image_scale", "ref_video_vae_name", "gh_state_json",
         // W4：四个模型 + 宽高比 + 一采折进左栏（模型开关小窗 / 尺寸栏），原生行全部收起
         "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
                 "upscale_megapixels",
@@ -1314,8 +1316,6 @@ function nodeColorToCss(value) {
     addAdvanced("drive_audio_ordinal", t("Drive audio"), driveAudioOrdinalControl);
     addAdvanced("ref_image_size", t("Reference image model"), select("ref_image_size", ["match", "max"]));
     addAdvanced("ref_image_scale", t("Reference image zoom"), number("ref_image_scale", "0.1", "1.0", "5.0"));
-    // 2026-12-22 璃柚：参考视频人脸打码开关
-    addAdvanced("ref_video_face_mosaic", t("Face mosaic in reference video"), check("ref_video_face_mosaic"));
     // Second-stage sizing. The aspect always follows the first stage, so only
     // the target budget is exposed; the upscale node downstream reads the
     // emitted width/height. Disabling the second pass is done by bypassing
@@ -1642,8 +1642,8 @@ function nodeColorToCss(value) {
             driveAudioOrdinalControl.value = String(next);
         }
         const visible = state.mode === "text_keyframes"
-            ? ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "ref_video_face_mosaic"]
-            : ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "ref_video_face_mosaic", "drive_audio_ordinal"];
+            ? ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale"]
+            : ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "drive_audio_ordinal"];
         for (const [name, row] of advancedRows) {
             const isVisible = visible.includes(name);
             row.hidden = !isVisible;
@@ -3360,6 +3360,12 @@ function nodeColorToCss(value) {
         };
         heightSelect.onchange = paintHeightHint;
         paintHeightHint();
+        // 2026-12-22 璃柚：参考视频人脸打码（按视频独立）—— 存 entry.faceMosaic，后端按槽位读
+        const faceMosaicBox = make("input"); faceMosaicBox.type = "checkbox"; faceMosaicBox.checked = !!entry.faceMosaic;
+        const faceMosaicRow = make("label");
+        faceMosaicRow.style.cssText = "display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#cbd8e4;font-size:11px";
+        faceMosaicRow.append(faceMosaicBox, make("span", {}, t("Face mosaic")));
+        inputs.appendChild(faceMosaicRow);
         /* /BlackRinRemake video-scale v1 */
         const framesHint = make("span"); framesHint.style.cssText = "color:#7f97a6;font-size:10px"; inputs.appendChild(framesHint);
         dialog.appendChild(inputs);
@@ -3487,6 +3493,7 @@ function nodeColorToCss(value) {
             entry.trimEnd = trimmed ? end : null;
             entry.originalDuration = duration;
             delete entry.refFps;   // 2026-12-22 璃柚：帧率档位已删，一律 24fps（清掉老工作流残留值）
+            if (faceMosaicBox.checked) entry.faceMosaic = true; else delete entry.faceMosaic;
             media.set(slot, entry);
             persistState();
             close();
@@ -4031,7 +4038,7 @@ function nodeColorToCss(value) {
         if (slot === aspectAnchorSlot()) { item.classList.add("br-aspect-anchor"); item.title = "首图：决定画布长宽比"; }
         const reorderIndicator = make("div", {}, "✥"); reorderIndicator.className = "ghh3-reorder-indicator"; item.appendChild(reorderIndicator);
         if (entry.kind === "image") { const img = make("img"); img.src = fileUrl(entry.name); img.draggable = false; item.appendChild(img); }
-        else if (entry.kind === "video") { const video = make("video"); video.src = fileUrl(entry.name); video.muted = !!entry.muted; video.preload = "metadata"; video.draggable = false; item.appendChild(video); const play = make("button", {}, "▶"); play.className = "ghh3-play"; play.onclick = e => { e.stopPropagation(); video.muted = !!entry.muted; video.paused ? video.play() : video.pause(); }; item.appendChild(play); const clipTrim = make("button", {}, "✂"); clipTrim.className = "ghh3-video-trim-button"; clipTrim.title = t("Trim video / resolution"); clipTrim.onclick = e => { e.stopPropagation(); openVideoTrimEditor(slot, entry); }; item.appendChild(clipTrim); if (entry.trimEnd > entry.trimStart) { const range = `${formatAudioMediaTime(entry.trimStart)}-${formatAudioMediaTime(entry.trimEnd)}s`; item.appendChild(make("div", {}, range)).className = "ghh3-trim-range-badge"; } }
+        else if (entry.kind === "video") { const video = make("video"); video.src = fileUrl(entry.name); video.muted = !!entry.muted; video.preload = "metadata"; video.draggable = false; item.appendChild(video); const play = make("button", {}, "▶"); play.className = "ghh3-play"; play.onclick = e => { e.stopPropagation(); video.muted = !!entry.muted; video.paused ? video.play() : video.pause(); }; item.appendChild(play); const clipTrim = make("button", {}, "✂"); clipTrim.className = "ghh3-video-trim-button"; clipTrim.title = t("Trim video / resolution"); clipTrim.onclick = e => { e.stopPropagation(); openVideoTrimEditor(slot, entry); }; item.appendChild(clipTrim); if (entry.trimEnd > entry.trimStart || entry.faceMosaic) { const range = entry.trimEnd > entry.trimStart ? `${formatAudioMediaTime(entry.trimStart)}-${formatAudioMediaTime(entry.trimEnd)}s` : ""; const ms = entry.faceMosaic ? t("Mosaic") : ""; item.appendChild(make("div", {}, [range, ms].filter(Boolean).join(" · "))).className = "ghh3-trim-range-badge"; } }
         else {
             item.appendChild(make("div", { height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#8ea3b4", fontSize: "22px" }, "♫"));
             const audio = new Audio(fileUrl(entry.name));
@@ -4499,7 +4506,7 @@ function nodeColorToCss(value) {
                 "main_mode", "prompt", "task_type", ...mediaSlots,
                 "audio_mode", "audio_denoise_strength",
                 "drive_audio_ordinal", "ref_image_size", "ref_image_scale",
-                "ref_video_vae_name", "ref_video_face_mosaic", "gh_state_json",
+                "ref_video_vae_name", "gh_state_json",
                 "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
                 "upscale_megapixels",
             ]) hideWidget(widget(node,n));

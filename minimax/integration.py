@@ -229,6 +229,23 @@ def _serialized_muted_video_slots(gh_state_json):
     }
 
 
+def _serialized_face_mosaic_slots(gh_state_json):
+    """2026-12-22 璃柚：哪些参考视频槽勾了「人脸打码」（entry.faceMosaic）→ {'ref_video_1', ...}。
+    按视频独立（前端 ✂ 对话框里的复选框），不再是全局开关。"""
+    if not gh_state_json or gh_state_json == "(none)":
+        return set()
+    try:
+        state = json.loads(gh_state_json)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return set()
+    media = state.get("media", []) if isinstance(state, dict) else []
+    return {
+        slot for slot, entry in media
+        if isinstance(slot, str) and slot.startswith("ref_video_")
+        and isinstance(entry, dict) and bool(entry.get("faceMosaic"))
+    }
+
+
 def _serialized_trim_ranges(gh_state_json):
     """Return saved non-destructive media selections keyed by slot（音频与视频通用）。"""
     if not gh_state_json or gh_state_json == "(none)":
@@ -729,14 +746,6 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                     display_name="视频参考编码",
                     tooltip="参考视频专用编码器：TAEH3 = 内置 TAEH3（编码快 6~9 倍、细节略柔，节点包 models/taeh3_full.safetensors）；(关闭) = 全量 Video VAE。只影响参考视频的编码。",
                 ),
-                # 2026-12-22 璃柚：参考视频人脸自动打码 —— 逐帧 YuNet 检测 → EMA 平滑 → 像素化，
-                # 把原片人脸抹掉，身份只从参考图拿。只作用于 ref_video_* 的 frames（VAE + Qwen 共用）。
-                io.Boolean.Input(
-                    "ref_video_face_mosaic",
-                    default=False,
-                    display_name="参考视频人脸打码",
-                    tooltip="打开：参考视频里的人脸自动打马赛克（逐帧检测+平滑）；关闭：原样。只影响参考视频。",
-                ),
             ],
             # A private socket type keeps the adapter as the only compatible
             # expansion node when dragging from this output.
@@ -751,8 +760,7 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                 task_type, audio_mode, audio_denoise_strength,
                 drive_audio_ordinal, ref_image_scale, ref_image_size,
                 gh_state_json="",
-                upscale_megapixels=1.0, segments_json="", unet_name="", ref_video_vae_name="(关闭)",
-                ref_video_face_mosaic=False):
+                upscale_megapixels=1.0, segments_json="", unet_name="", ref_video_vae_name="(关闭)"):
         # ComfyUI can replay an older hidden-widget snapshot as the literal
         # string "(none)". T8 treats this control as an int, with 0 disabling
         # remapping, so normalize it before calling the shared conditioning.
@@ -821,6 +829,7 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
             if (loaded := _load_image_file(value)) is not None
         }
         muted_video_slots = _serialized_muted_video_slots(gh_state_json)
+        face_mosaic_slots = _serialized_face_mosaic_slots(gh_state_json)   # 2026-12-22 璃柚：按槽位的人脸打码开关
         # 参考视频只解码一次（原始帧），单段与多段共用：
         # 单段取整条（或用户选区），多段按组顺序切分。
         video_components = {}
@@ -1105,7 +1114,7 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                             "ref_video_audios": seg_video_audios,
                             "ref_audios": audios,
                             "ref_video_vae": ref_video_vae,
-                            "ref_video_face_mosaic": ref_video_face_mosaic,
+                            "face_mosaic_slots": face_mosaic_slots,
                         }
                         _t_enc = time.perf_counter()
                         result = build_conditioning(
@@ -1189,7 +1198,7 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
                 ref_image_size, ref_image_scale, internal_drive_audio, final_audio,
                 first, last, refs, ref_videos, video_audio, audios,
                 ref_video_vae=ref_video_vae,
-                ref_video_face_mosaic=ref_video_face_mosaic,
+                face_mosaic_slots=face_mosaic_slots,
             )
         finally:
             _release_text_encoder(clip)   # 只放显存；CLIP 对象留在缓存里

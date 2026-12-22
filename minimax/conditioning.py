@@ -294,7 +294,7 @@ def build_conditioning(
     ref_video_audios=None,
     ref_audios=None,
     ref_video_vae=None,
-    ref_video_face_mosaic=False,
+    face_mosaic_slots=None,
 ):
     """first_frame/last_frame 走 H3 原生 keyframe 机制（永不去噪、每步重注入）。
     """
@@ -397,8 +397,8 @@ def build_conditioning(
         if aligned_count < 5:
             raise ValueError(f"ref_video_{index} is too short after 17n+5 alignment")
         frames = frames[:aligned_count]
-        if ref_video_face_mosaic:
-            # 2026-12-22 璃柚：参考视频人脸打码（逐帧 YuNet 检测 → 平滑 → 像素化）——
+        if face_mosaic_slots and f"ref_video_{video_ordinal}" in face_mosaic_slots:
+            # 2026-12-22 璃柚：参考视频人脸打码（按槽位开关；逐帧 YuNet 检测 → 平滑 → 像素化）——
             # 改的是同一份 frames：下面 VAE 编码 和 Qwen 2fps 采样都拿到打了码的。
             try:
                 from .face_mosaic import apply_face_mosaic

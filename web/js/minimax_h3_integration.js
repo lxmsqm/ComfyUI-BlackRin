@@ -208,6 +208,14 @@ const DOM_TRANSLATIONS = {
     "Video reference encode": "视频参考编码",
     "Off (full Video VAE)": "关闭（全量 Video VAE）",
     "Face mosaic in reference video": "参考视频人脸打码",
+    "Choose media": "选择素材",
+    "Search…": "搜索…",
+    "All": "全部",
+    "Image": "图片",
+    "Video": "视频",
+    "Audio": "音频",
+    "Upload new file…": "上传新文件…",
+    "Loading…": "加载中…",
     "Face mosaic": "人脸打码",
     "Mosaic": "打码",
     "TAEH3 (built-in)": "TAEH3（内置）",
@@ -4154,7 +4162,92 @@ function nodeColorToCss(value) {
         item.ondrop = e => { e.preventDefault(); e.stopPropagation(); accept(e.dataTransfer.files, slot); };
         return item;
     }
-    function choose(slot) { const input = document.createElement("input"); input.type = "file"; input.multiple = !slot; input.accept = slot === "first_frame" || slot === "last_frame" ? "image/*" : "image/*,video/*,audio/*"; input.onchange = () => accept(input.files, slot); input.click(); }
+    function chooseUpload(slot) { const input = document.createElement("input"); input.type = "file"; input.multiple = !slot; input.accept = slot === "first_frame" || slot === "last_frame" ? "image/*" : "image/*,video/*,audio/*"; input.onchange = () => accept(input.files, slot); input.click(); }
+    // 2026-12-22 璃柚：素材选择器 —— 点击「＋添加素材」不再直接弹系统文件框（没缩略图，靠文件名认不出），
+    // 改成节点内弹素材库窗格：列 input 目录的图/视频/音频（缩略图 + 搜索 + 类型筛选），也能切回「上传新文件…」。
+    async function acceptExisting(name, slot) {
+        uploadNotice = "";
+        const kind = kindOf({ name });
+        if (!kind) return;
+        const targetSlot = slot || nextSlot(kind);
+        if (!targetSlot) { uploadNotice = limitText(kind); render(); return; }
+        const existing = media.get(targetSlot);
+        if (existing && existing.kind !== kind) return;
+        const beforeOrder = promptMediaIdentityOrder();
+        const driveSelection = captureDriveAudioSelection();
+        const previousAudioCount = state.mode === "text_keyframes"
+            ? (media.has("hybrid_audio") ? 1 : 0) : allReferenceAudioCount();
+        const entry = kind === "audio" ? { name, kind, trimStart: 0, trimEnd: null } : { name, kind };
+        vacantMediaSlots.delete(targetSlot);
+        vacantMediaEntries.delete(targetSlot);
+        media.set(targetSlot, entry); setMediaWidget(node, targetSlot, name);
+        syncAudioModeAfterMediaChange(targetSlot, previousAudioCount);
+        remapPromptAfterMediaChange(beforeOrder, false);
+        restoreDriveAudioSelection(driveSelection, true);
+        refreshPromptMediaPreviews(entry);
+        persistState();
+        render();
+    }
+    function openMediaPicker(slot) {
+        const overlay = make("div"); overlay.className = "ghh3-trim-overlay";
+        const dialog = make("div"); dialog.className = "ghh3-trim-dialog";
+        dialog.style.cssText = "width:min(780px,calc(100vw - 30px));max-height:82vh;display:flex;flex-direction:column;gap:8px";
+        const head = make("div"); head.style.cssText = "display:flex;align-items:center;gap:8px";
+        const title = make("div", {}, t("Choose media")); title.style.cssText = "font-size:13px;color:#e6f1f7;white-space:nowrap";
+        const search = document.createElement("input"); search.placeholder = t("Search…");
+        search.style.cssText = "flex:1;min-width:0;background:#1d2b36;color:#dce7ee;border:1px solid #3a4d5b;border-radius:4px;padding:4px 7px;font:12px Arial,sans-serif";
+        const kindSel = document.createElement("select"); kindSel.style.cssText = "background:#1d2b36;color:#dce7ee;border:1px solid #3a4d5b;border-radius:4px;padding:4px;font:12px Arial,sans-serif";
+        [["", t("All")], ["image", t("Image")], ["video", t("Video")], ["audio", t("Audio")]].forEach(([v, tx]) => kindSel.appendChild(new Option(tx, v)));
+        const close = make("button", {}, "✕"); close.style.cssText = "border:0;background:transparent;color:#7d93a2;font-size:15px;cursor:pointer";
+        head.append(title, search, kindSel, close);
+        const grid = make("div");
+        grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;overflow:auto;min-height:120px;padding:2px";
+        const foot = make("div"); foot.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px";
+        const hint = make("span", {}); hint.style.cssText = "color:#7f97a6;font-size:10px";
+        const upload = make("button", {}, t("Upload new file…")); upload.style.cssText = "border:1px solid #3a4d5b;border-radius:4px;background:#1d2b36;color:#cbd8e0;padding:5px 12px;cursor:pointer";
+        foot.append(hint, upload);
+        dialog.append(head, grid, foot); overlay.appendChild(dialog); document.body.appendChild(overlay);
+        const closeAll = () => overlay.remove();
+        overlay.addEventListener("pointerdown", e => { if (e.target === overlay) closeAll(); });
+        close.onclick = closeAll;
+        upload.onclick = () => { closeAll(); chooseUpload(slot); };
+        let files = [];
+        const draw = () => {
+            const q = search.value.trim().toLowerCase();
+            const k = kindSel.value;
+            grid.replaceChildren();
+            let n = 0;
+            for (const f of files) {
+                if (k && f.kind !== k) continue;
+                if (q && !f.name.toLowerCase().includes(q)) continue;
+                n += 1;
+                const cell = make("div");
+                cell.style.cssText = "display:flex;flex-direction:column;gap:2px;cursor:pointer;border:1px solid #2d4255;border-radius:5px;overflow:hidden;background:#0f1a22";
+                const thumbWrap = make("div"); thumbWrap.style.cssText = "height:72px;display:flex;align-items:center;justify-content:center;background:#071018;overflow:hidden";
+                const url = fileUrl(f.name);
+                if (f.kind === "image") {
+                    const img = document.createElement("img"); img.loading = "lazy"; img.src = url; img.style.cssText = "max-width:100%;max-height:100%;object-fit:contain"; thumbWrap.appendChild(img);
+                } else if (f.kind === "video") {
+                    const v = document.createElement("video"); v.src = url + "#t=0.1"; v.muted = true; v.preload = "metadata"; v.playsInline = true; v.style.cssText = "max-width:100%;max-height:100%;object-fit:contain"; thumbWrap.appendChild(v);
+                } else {
+                    thumbWrap.appendChild(make("span", {}, "♫")).style.fontSize = "22px";
+                }
+                const nm = make("div", {}, f.name.split("/").pop()); nm.title = f.name;
+                nm.style.cssText = "font-size:9px;color:#b7c7d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 4px";
+                cell.append(thumbWrap, nm); cell.title = f.name;
+                cell.onclick = () => { closeAll(); acceptExisting(f.name, slot); };
+                grid.appendChild(cell);
+            }
+            hint.textContent = `${n} / ${files.length}`;
+        };
+        search.oninput = draw; kindSel.onchange = draw;
+        hint.textContent = t("Loading…");
+        api.fetchApi("/blackrin/minimax-h3/input-media").then(r => r.json()).then(d => {
+            files = Array.isArray(d?.files) ? d.files : [];
+            draw();
+        }).catch(e => { hint.textContent = String(e?.message || e); });
+    }
+    function choose(slot) { openMediaPicker(slot); }
     function addDrop(slot = null, referenceEmpty = false) {
         let title = t("+ Add media");
         let subtitle = "";

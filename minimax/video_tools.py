@@ -172,6 +172,43 @@ async def compress_reference_video(request):
     })
 
 
+_MEDIA_EXTS = {
+    "image": {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"},
+    "video": {".mp4", ".mov", ".webm", ".mkv", ".avi"},
+    "audio": {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".oga", ".opus",
+              ".wma", ".aif", ".aiff", ".alac", ".amr", ".caf", ".ac3", ".mp2"},
+}
+
+
+async def list_input_media(request):
+    """2026-12-22 璃柚：列出 ComfyUI input 目录里的图片/视频/音频（素材选择器用，带缩略图）。
+    name 是相对 input 的路径（与 /view?type=input 的 subfolder+filename 拼法一致）。"""
+    base = folder_paths.get_input_directory()
+    files = []
+    try:
+        for root, dirs, names in os.walk(base):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for fn in names:
+                if fn.startswith("."):
+                    continue
+                ext = os.path.splitext(fn)[1].lower()
+                kind = next((k for k, exts in _MEDIA_EXTS.items() if ext in exts), None)
+                if kind is None:
+                    continue
+                full = os.path.join(root, fn)
+                try:
+                    st = os.stat(full)
+                except OSError:
+                    continue
+                rel = os.path.relpath(full, base).replace(os.sep, "/")
+                files.append({"name": rel, "kind": kind, "size": st.st_size, "mtime": int(st.st_mtime)})
+    except Exception as error:  # noqa: BLE001
+        LOG.warning("列出 input 素材失败: %s", error)
+        return web.json_response({"files": [], "error": str(error)}, status=500)
+    files.sort(key=lambda x: x["mtime"], reverse=True)
+    return web.json_response({"files": files[:4000]})
+
+
 def register_video_tool_routes() -> bool:
     global _ROUTES_REGISTERED
     if _ROUTES_REGISTERED:
@@ -180,6 +217,7 @@ def register_video_tool_routes() -> bool:
     if instance is None:
         return False
     instance.routes.post("/blackrin/minimax-h3/video/compress")(compress_reference_video)
+    instance.routes.get("/blackrin/minimax-h3/input-media")(list_input_media)
     _ROUTES_REGISTERED = True
     return True
 

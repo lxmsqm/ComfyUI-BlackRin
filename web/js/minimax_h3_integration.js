@@ -521,7 +521,12 @@ function fileUrl(name) {
 async function uploadFile(file) {
     const body = new FormData(); body.append("image", file, file.name); body.append("type", "input");
     const response = await api.fetchApi("/upload/image", { method: "POST", body });
-    if (!response.ok) throw new Error(`Upload failed: ${response.status}`);
+    if (!response.ok) {
+        if (response.status === 413) throw new Error(isChineseLocale()
+            ? `上传失败：文件超过 ComfyUI 上传上限（默认 100MB）——启动加 --max-upload-size 2048`
+            : `Upload failed (413): file exceeds ComfyUI's upload limit (default 100MB) — start with --max-upload-size 2048`);
+        throw new Error(`Upload failed: ${response.status}`);
+    }
     const result = await response.json();
     return [result.subfolder, result.name].filter(Boolean).join("/");
 }

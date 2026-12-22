@@ -207,6 +207,8 @@ const DOM_TRANSLATIONS = {
     "Reference image zoom": "参考素材放大",
     "Video reference encode": "视频参考编码",
     "Off (full Video VAE)": "关闭（全量 Video VAE）",
+    "Face mosaic in reference video": "参考视频人脸打码",
+    "TAEH3 (built-in)": "TAEH3（内置）",
     "match": "匹配",
     "max": "最大值",
     "must not be below the first-stage megapixels": "不能低于一采百万像素",
@@ -824,7 +826,7 @@ function createPanel(node) {
     for (const name of [
         ...mediaSlots, "task_type", "audio_mode", "audio_denoise_strength",
         "drive_audio_ordinal",
-        "ref_image_size", "ref_image_scale", "ref_video_vae_name", "gh_state_json",
+        "ref_image_size", "ref_image_scale", "ref_video_vae_name", "ref_video_face_mosaic", "gh_state_json",
         // W4：四个模型 + 宽高比 + 一采折进左栏（模型开关小窗 / 尺寸栏），原生行全部收起
         "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
                 "upscale_megapixels",
@@ -1312,6 +1314,8 @@ function nodeColorToCss(value) {
     addAdvanced("drive_audio_ordinal", t("Drive audio"), driveAudioOrdinalControl);
     addAdvanced("ref_image_size", t("Reference image model"), select("ref_image_size", ["match", "max"]));
     addAdvanced("ref_image_scale", t("Reference image zoom"), number("ref_image_scale", "0.1", "1.0", "5.0"));
+    // 2026-12-22 璃柚：参考视频人脸打码开关
+    addAdvanced("ref_video_face_mosaic", t("Face mosaic in reference video"), check("ref_video_face_mosaic"));
     // Second-stage sizing. The aspect always follows the first stage, so only
     // the target budget is exposed; the upscale node downstream reads the
     // emitted width/height. Disabling the second pass is done by bypassing
@@ -1452,7 +1456,7 @@ function nodeColorToCss(value) {
             sel.className = "ghh3-control";
             const values = Array.isArray(modelWidget?.options?.values) ? modelWidget.options.values.map(String) : [];
             sel.replaceChildren(...values.map(v => new Option(
-                (name === "ref_video_vae_name" && v === "(关闭)") ? t("Off (full Video VAE)") : v, v)));
+                (name === "ref_video_vae_name" && v === "(关闭)") ? t("Off (full Video VAE)") : (name === "ref_video_vae_name" && v === "TAEH3") ? t("TAEH3 (built-in)") : v, v)));
             if (modelWidget && values.length) {
                 sel.value = values.includes(String(modelWidget.value)) ? String(modelWidget.value) : values[0];
                 // 老工作流这槽以前是布尔开关/不存在 → 值可能是 false/undefined → 收敛到合法项
@@ -1638,8 +1642,8 @@ function nodeColorToCss(value) {
             driveAudioOrdinalControl.value = String(next);
         }
         const visible = state.mode === "text_keyframes"
-            ? ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale"]
-            : ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "drive_audio_ordinal"];
+            ? ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "ref_video_face_mosaic"]
+            : ["audio_mode", "audio_denoise_strength", "ref_image_size", "ref_image_scale", "ref_video_face_mosaic", "drive_audio_ordinal"];
         for (const [name, row] of advancedRows) {
             const isVisible = visible.includes(name);
             row.hidden = !isVisible;
@@ -4495,7 +4499,7 @@ function nodeColorToCss(value) {
                 "main_mode", "prompt", "task_type", ...mediaSlots,
                 "audio_mode", "audio_denoise_strength",
                 "drive_audio_ordinal", "ref_image_size", "ref_image_scale",
-                "ref_video_vae_name", "gh_state_json",
+                "ref_video_vae_name", "ref_video_face_mosaic", "gh_state_json",
                 "unet_name", "clip_name", "video_vae_name", "audio_vae_name", "vae_name", "aspect", "megapixels", "ref_short_edge",
                 "upscale_megapixels",
             ]) hideWidget(widget(node,n));

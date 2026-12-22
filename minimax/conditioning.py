@@ -294,6 +294,7 @@ def build_conditioning(
     ref_video_audios=None,
     ref_audios=None,
     ref_video_vae=None,
+    ref_video_face_mosaic=False,
 ):
     """first_frame/last_frame 走 H3 原生 keyframe 机制（永不去噪、每步重注入）。
     """
@@ -396,6 +397,14 @@ def build_conditioning(
         if aligned_count < 5:
             raise ValueError(f"ref_video_{index} is too short after 17n+5 alignment")
         frames = frames[:aligned_count]
+        if ref_video_face_mosaic:
+            # 2026-12-22 璃柚：参考视频人脸打码（逐帧 YuNet 检测 → 平滑 → 像素化）——
+            # 改的是同一份 frames：下面 VAE 编码 和 Qwen 2fps 采样都拿到打了码的。
+            try:
+                from .face_mosaic import apply_face_mosaic
+                frames = apply_face_mosaic(frames)
+            except Exception as _e:  # noqa: BLE001
+                logging.warning("BlackRin 人脸打码失败：%s（按原图继续）", _e)
         encoded_video = (ref_video_vae or video_vae).encode(frames)   # 2026-12-22 璃柚：「视频参考编码」开关 = 参考视频专用编码器
 
         soundtrack = ref_video_audio_by_ordinal.get(video_ordinal)

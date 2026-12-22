@@ -181,32 +181,42 @@ _MEDIA_EXTS = {
 
 
 async def list_input_media(request):
-    """2026-12-22 璃柚：列出 ComfyUI input 目录里的图片/视频/音频（素材选择器用，带缩略图）。
-    name 是相对 input 的路径（与 /view?type=input 的 subfolder+filename 拼法一致）。"""
-    base = folder_paths.get_input_directory()
-    files = []
+    """2026-12-22 璃柚：列 input 目录下某个子目录里的素材（含子目录列表）—— 素材选择器用。
+    ?dir=相对 input 的路径（空 = input 根）。只允许 input 目录内（防路径穿越）。"""
+    base = os.path.normpath(folder_paths.get_input_directory())
+    rel = (request.query.get("dir") or "").strip().replace("\\", "/").strip("/")
+    target = os.path.normpath(os.path.join(base, rel)) if rel else base
+    if target != base and not target.startswith(base + os.sep):
+        return web.json_response({"error": "path outside input"}, status=403)
+    if not os.path.isdir(target):
+        rel, target = "", base
+    dirs, files = [], []
     try:
-        for root, dirs, names in os.walk(base):
-            dirs[:] = [d for d in dirs if not d.startswith(".")]
-            for fn in names:
-                if fn.startswith("."):
-                    continue
-                ext = os.path.splitext(fn)[1].lower()
-                kind = next((k for k, exts in _MEDIA_EXTS.items() if ext in exts), None)
-                if kind is None:
-                    continue
-                full = os.path.join(root, fn)
-                try:
-                    st = os.stat(full)
-                except OSError:
-                    continue
-                rel = os.path.relpath(full, base).replace(os.sep, "/")
-                files.append({"name": rel, "kind": kind, "size": st.st_size, "mtime": int(st.st_mtime)})
+        for name in os.listdir(target):
+            if name.startswith("."):
+                continue
+            full = os.path.join(target, name)
+            if os.path.isdir(full):
+                dirs.append(name)
+                continue
+            ext = os.path.splitext(name)[1].lower()
+            kind = next((k for k, exts in _MEDIA_EXTS.items() if ext in exts), None)
+            if kind is None:
+                continue
+            try:
+                st = os.stat(full)
+            except OSError:
+                continue
+            files.append({
+                "name": f"{rel}/{name}" if rel else name,
+                "kind": kind, "size": st.st_size, "mtime": int(st.st_mtime),
+            })
     except Exception as error:  # noqa: BLE001
         LOG.warning("列出 input 素材失败: %s", error)
-        return web.json_response({"files": [], "error": str(error)}, status=500)
+        return web.json_response({"dir": rel, "dirs": [], "files": [], "error": str(error)}, status=500)
+    dirs.sort(key=str.lower)
     files.sort(key=lambda x: x["mtime"], reverse=True)
-    return web.json_response({"files": files[:4000]})
+    return web.json_response({"dir": rel, "dirs": dirs[:500], "files": files[:4000]})
 
 
 def register_video_tool_routes() -> bool:

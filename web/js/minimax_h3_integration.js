@@ -216,6 +216,7 @@ const DOM_TRANSLATIONS = {
     "Audio": "音频",
     "Upload new file…": "上传新文件…",
     "Loading…": "加载中…",
+    "Up": "上一级",
     "Face mosaic": "人脸打码",
     "Mosaic": "打码",
     "TAEH3 (built-in)": "TAEH3（内置）",
@@ -4206,17 +4207,50 @@ function nodeColorToCss(value) {
         const hint = make("span", {}); hint.style.cssText = "color:#7f97a6;font-size:10px";
         const upload = make("button", {}, t("Upload new file…")); upload.style.cssText = "border:1px solid #3a4d5b;border-radius:4px;background:#1d2b36;color:#cbd8e0;padding:5px 12px;cursor:pointer";
         foot.append(hint, upload);
-        dialog.append(head, grid, foot); overlay.appendChild(dialog); document.body.appendChild(overlay);
+        const pathBar = make("div"); pathBar.style.cssText = "display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px;color:#8fa5b5";
+        dialog.append(head, pathBar, grid, foot); overlay.appendChild(dialog); document.body.appendChild(overlay);
         const closeAll = () => overlay.remove();
         overlay.addEventListener("pointerdown", e => { if (e.target === overlay) closeAll(); });
         close.onclick = closeAll;
         upload.onclick = () => { closeAll(); chooseUpload(slot); };
+        let curDir = "";
+        let dirs = [];
         let files = [];
+        const paintPath = () => {
+            pathBar.replaceChildren();
+            const rootBtn = make("span", {}, "input"); rootBtn.style.cssText = "cursor:pointer;color:#0aa4d6";
+            rootBtn.onclick = () => { curDir = ""; reload(); };
+            pathBar.appendChild(rootBtn);
+            const segs = curDir ? curDir.split("/") : [];
+            segs.forEach((seg, i) => {
+                pathBar.appendChild(make("span", {}, "›"));
+                const b = make("span", {}, seg); b.style.cssText = "cursor:pointer;color:#0aa4d6";
+                b.onclick = () => { curDir = segs.slice(0, i + 1).join("/"); reload(); };
+                pathBar.appendChild(b);
+            });
+            if (curDir) {
+                const up = make("span", {}, "↑ " + t("Up")); up.style.cssText = "cursor:pointer;margin-left:6px;color:#cbd8e0";
+                up.onclick = () => { curDir = curDir.split("/").slice(0, -1).join("/"); reload(); };
+                pathBar.appendChild(up);
+            }
+        };
         const draw = () => {
             const q = search.value.trim().toLowerCase();
             const k = kindSel.value;
             grid.replaceChildren();
             let n = 0;
+            if (!q) {
+                for (const dname of dirs) {
+                    const cell = make("div");
+                    cell.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;border:1px solid #2d4255;border-radius:5px;background:#101d27;min-height:86px;padding:4px";
+                    const ico = make("div", {}, "📁"); ico.style.cssText = "font-size:22px";
+                    const nm = make("div", {}, dname); nm.title = dname;
+                    nm.style.cssText = "font-size:9px;color:#b7c7d2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+                    cell.append(ico, nm);
+                    cell.onclick = () => { curDir = curDir ? `${curDir}/${dname}` : dname; reload(); };
+                    grid.appendChild(cell);
+                }
+            }
             for (const f of files) {
                 if (k && f.kind !== k) continue;
                 if (q && !f.name.toLowerCase().includes(q)) continue;
@@ -4240,12 +4274,18 @@ function nodeColorToCss(value) {
             }
             hint.textContent = `${n} / ${files.length}`;
         };
+        const reload = () => {
+            hint.textContent = t("Loading…");
+            paintPath();
+            api.fetchApi("/blackrin/minimax-h3/input-media?dir=" + encodeURIComponent(curDir)).then(r => r.json()).then(d => {
+                curDir = String(d?.dir || curDir);
+                dirs = Array.isArray(d?.dirs) ? d.dirs : [];
+                files = Array.isArray(d?.files) ? d.files : [];
+                draw();
+            }).catch(e => { hint.textContent = String(e?.message || e); });
+        };
         search.oninput = draw; kindSel.onchange = draw;
-        hint.textContent = t("Loading…");
-        api.fetchApi("/blackrin/minimax-h3/input-media").then(r => r.json()).then(d => {
-            files = Array.isArray(d?.files) ? d.files : [];
-            draw();
-        }).catch(e => { hint.textContent = String(e?.message || e); });
+        reload();
     }
     function choose(slot) { openMediaPicker(slot); }
     function addDrop(slot = null, referenceEmpty = false) {

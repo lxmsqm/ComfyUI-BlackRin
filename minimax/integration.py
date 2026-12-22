@@ -974,7 +974,9 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
         # （models/taeh3_full.safetensors，不再依赖 models/vae）。只用于 ref_video_* 的 encode，
         # 图/首尾帧/decode 都不动。
         ref_video_vae = None
-        if str(ref_video_vae_name or "").strip() == "TAEH3" and ref_videos:
+        _ref_vae_sel = str(ref_video_vae_name or "").strip().lower()
+        # 2026-12-22 璃柚：也认老工作流里存过的文件名（taeh3_full.safetensors / taeh3.safetensors）
+        if ("taeh3" in _ref_vae_sel) and ref_videos:
             try:
                 ref_video_vae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(_TAEH3_VAE_PATH))
                 logging.info("BlackRin H3：视频参考编码 = TAEH3（内置 models/taeh3_full.safetensors）")

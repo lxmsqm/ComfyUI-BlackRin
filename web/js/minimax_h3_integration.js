@@ -1458,9 +1458,12 @@ function nodeColorToCss(value) {
             sel.replaceChildren(...values.map(v => new Option(
                 (name === "ref_video_vae_name" && v === "(关闭)") ? t("Off (full Video VAE)") : (name === "ref_video_vae_name" && v === "TAEH3") ? t("TAEH3 (built-in)") : v, v)));
             if (modelWidget && values.length) {
-                sel.value = values.includes(String(modelWidget.value)) ? String(modelWidget.value) : values[0];
-                // 老工作流这槽以前是布尔开关/不存在 → 值可能是 false/undefined → 收敛到合法项
-                if (sel.value !== String(modelWidget.value)) setWidget(node, name, sel.value);
+                const raw = String(modelWidget.value ?? "");
+                let next = values.includes(raw) ? raw : values[0];
+                // 2026-12-22 璃柚：老工作流里这槽存过文件名（taeh3_full.safetensors / 旧布尔）→ 收敛到合法项
+                if (!values.includes(raw) && name === "ref_video_vae_name" && raw.toLowerCase().includes("taeh3")) next = "TAEH3";
+                sel.value = next;
+                if (next !== raw) setWidget(node, name, next);
             }
             sel.onchange = () => {
                 setWidget(node, name, sel.value);

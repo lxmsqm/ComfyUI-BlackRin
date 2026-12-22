@@ -830,6 +830,8 @@ class BlackRin_MiniMaxH3Integration(io.ComfyNode):
         }
         muted_video_slots = _serialized_muted_video_slots(gh_state_json)
         face_mosaic_slots = _serialized_face_mosaic_slots(gh_state_json)   # 2026-12-22 璃柚：按槽位的人脸打码开关
+        if face_mosaic_slots:
+            logging.info("BlackRin 人脸打码槽位：%s", ", ".join(sorted(face_mosaic_slots)))
         # 参考视频只解码一次（原始帧），单段与多段共用：
         # 单段取整条（或用户选区），多段按组顺序切分。
         video_components = {}
